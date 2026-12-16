@@ -79,3 +79,15 @@ e('cardAdd').onclick=()=>e('cardPdf').click();e('cardClear').onclick=()=>{batche
 #cardResult .card-difference,#cardResult .card-difference strong{font-weight:500}
 #cardPeriod{font-weight:600;letter-spacing:0}
 </style>
+<style id="card-print-fix">
+@media print {
+#module-cart:not([hidden]) > section {display:block!important;border:0;padding:0;margin:0;background:white;color:#111}
+#module-cart > section > label,#module-cart > section > small,#module-cart > section > p,#module-cart > section > input,#module-cart > section > button {display:none!important}
+#module-cart #cardResult {display:block!important;color:#111}
+#module-cart #cardResult .card-horizontal {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#module-cart #cardResult .card-branch {display:block!important;break-inside:avoid;page-break-inside:avoid;padding:8px;margin:0}
+#module-cart #cardResult .card-values b {font-size:11pt;overflow-wrap:anywhere}
+#module-cart #cardResult .card-values small,#module-cart #cardResult .card-difference {font-size:8pt}
+#module-cart #cardPeriod {font-size:16pt!important}
+}
+</style>
