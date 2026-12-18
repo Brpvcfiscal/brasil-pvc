@@ -110,6 +110,10 @@ function romPackSize(desc){
   for(const m of text.matchAll(/\b(\d+)\s*(?:PECAS?|UNIDADES?|UN\b|UND\b|PCS?\b)\s*(?:POR|\/)\s*(?:PACOTE|PCT|PT)\b/g)){const n=Number(m[1]);if(Number.isSafeInteger(n)&&n>0)found.add(n)}
   return found.size===1?[...found][0]:null;
 }
+function romForroRule(desc,unit){
+ const text=desc.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+ return /^(PT|PCT|PAC|PACOTE|PK)$/.test(unit)&&/\bFORRO\b/.test(text)&&!/\b(?:ACESSORIOS?|ARREMATES?|SANCAS?|PAINE[LI]S?)\b/.test(text)&&/\b200\s*[X×]\s*[0O]?8\s*MM\b/.test(text)?12:null;
+}
 function romParsePage(content,pageNumber){
   const items=content.items.filter(i=>i.str?.trim()&&i.transform).map(i=>({s:i.str.trim(),x:i.transform[4],y:-i.transform[5],w:i.width||0}));
   const header=items.find(i=>/^SKU$/i.test(i.s));
@@ -136,7 +140,8 @@ function romParsePage(content,pageNumber){
     const desc=items.filter(i=>i.x>=skuEnd&&i.x<descEnd&&i.y>=before&&i.y<after).sort((a,b)=>Math.abs(a.y-b.y)<2?a.x-b.x:a.y-b.y).map(i=>i.s).join(' ');
     const unit=norm(us[0].s),single=/^(UN|UND|UNID|PC|PÇ|PCS|PCA|PECA)$/.test(suppress(unit)),isPack=/^(PT|PCT|PAC|PACOTE|PK|CX|FD|FDO)$/.test(unit);
     const auto=isPack?romPackSize(desc):single?1:null;
-    rows.push({sku:a.s,desc,unit:us[0].s,qty,isPack,single,auto,factor:auto,source:auto!==null?'automatico':null,page:pageNumber});
+    const rule=auto===null&&isPack?romForroRule(desc,unit):null;
+    rows.push({sku:a.s,desc,unit:us[0].s,qty,isPack,single,auto,rule,factor:auto??rule,source:auto!==null?'automatico':rule!==null?'regra':null,page:pageNumber});
     if(!desc)warnings.push('SKU '+a.s+': descrição não identificada.');
   }
   return {rows,warning:warnings.join(' ')||(!rows.length?'Página '+pageNumber+': nenhum item identificado.':'')};
@@ -194,7 +199,7 @@ const render=()=>{
    const update=()=>{
     const ready=completed(r),ok=valid(r);
     total.textContent=ok?fmt(ready?Math.round(r.qty*r.factor):r.qty*r.factor):'—';
-    status.textContent=ready?(r.single?'Já em unidades':r.source==='automatico'?(r.memoryConflict?'Automático (PDF diverge do salvo)':'Automático'):r.source==='memorizado'?'Memorizado':r.source==='salvo'?'Manual · salvo':r.source==='nao-salvo'?'Manual · não salvo':'Manual'):ok?'Conferir fração':r.isPack?'Informar unid./pacote':'Conferir unidade original';
+    status.textContent=ready?(r.single?'Já em unidades':r.source==='automatico'?(r.memoryConflict?'Automático (PDF diverge do salvo)':'Automático'):r.source==='regra'?'Automático · 12 UN/PCT':r.source==='memorizado'?'Memorizado':r.source==='salvo'?'Manual · salvo':r.source==='nao-salvo'?'Manual · não salvo':'Manual'):ok?'Conferir fração':r.isPack?'Informar unid./pacote':'Conferir unidade original';
     status.className=ready?'rom-ok':'rom-warn';tr.classList.toggle('rom-pending-row',!ready);input.setAttribute('aria-invalid',String(!ready));total.className=ready?'rom-total':'rom-warn';
    };
    rowRefresh.set(r,()=>{input.value=r.factor??'';update()});
