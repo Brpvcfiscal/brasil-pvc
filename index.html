@@ -104,7 +104,7 @@ for(const [module,keys,inputs] of [['fat',['fat'],['pdf']],['mov',['entry','exit
 </script><style>#module-rom .rom-group{margin-top:22px}#module-rom .rom-group h3{font-size:15px;margin-bottom:10px;overflow-wrap:anywhere}#module-rom .rom-print-table{display:none}#module-rom .rom-table{min-width:1100px}#module-rom .rom-freight{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0 20px;padding:12px;border:1px solid #aaa6;border-radius:8px}#module-rom .rom-freight>span{font-size:13px;font-weight:600}#module-rom .rom-freight-buttons{display:flex;gap:6px}#module-rom .rom-freight-buttons button{min-width:70px;padding:8px 16px;background:transparent;color:inherit;border:1px solid #999;font-weight:650}#module-rom .rom-freight-buttons button[aria-pressed=true]{background:#222;color:#fff;border-color:#222}html.night #module-rom .rom-freight-buttons button[aria-pressed=true]{background:#eee;color:#171717;border-color:#eee}#module-rom .rom-table th,#module-rom .rom-table td{vertical-align:middle;text-align:left;padding:10px 8px}#module-rom .rom-table th:nth-child(n+3),#module-rom .rom-table td:nth-child(n+3){text-align:center}#module-rom .rom-table td:nth-child(2){min-width:240px;font-size:13px}#module-rom .rom-table td:nth-child(3){background:transparent;color:inherit;font-weight:500}#module-rom .rom-factor{width:105px;padding:8px;font-variant-numeric:tabular-nums}#module-rom .rom-factor[aria-invalid=true]{border:2px solid #b45309;background:#fff7ed;color:#7c2d12}#module-rom .rom-warn{color:#a34b08;font-weight:650}#module-rom .rom-ok{color:#16803c;font-weight:600}#module-rom .rom-total{font-weight:700;font-variant-numeric:tabular-nums}#module-rom .rom-pending-row td:first-child{border-left:3px solid #d97706}#module-rom .rom-table td:last-child{font-size:12px;min-width:105px}@media screen{html.night #module-rom .rom-warn{color:#ffbc73}html.night #module-rom .rom-ok{color:#69d58e}html.night #module-rom .rom-factor[aria-invalid=true]{background:#3b2613;color:#ffdaac;border-color:#f0a24b}html.night #module-rom .metric .rom-warn{color:#a34b08!important}}</style><style id="rom-print-style">@media screen{#romPrint{position:fixed;right:24px;bottom:24px;z-index:1000;padding:13px 20px;background:#171717;color:#fff;border-radius:8px;box-shadow:0 3px 12px #0003}#romPrint:disabled{opacity:.5;cursor:not-allowed}}@page romaneio{size:A4 portrait;margin:8mm}@media print{body:has(#module-rom:not([hidden])){page:romaneio}body:has(#module-rom:not([hidden]))>header{display:none!important}body:has(#module-rom:not([hidden])) main{margin-top:0!important}#module-rom #romPrintTitle{display:block!important;font-size:15pt;text-align:center;margin:0 0 8px;padding:0 0 7px;border-bottom:1px solid #aaa;font-weight:700}#module-rom .rom-group{margin-top:8px}#module-rom:not([hidden])>section{display:block!important;border:0;padding:0;margin:0;background:white!important;color:#111!important}#module-rom .mov-upload-panel,#module-rom .rom-freight,#romMemoryStatus,#module-rom input.rom-factor,#romPrint{display:none!important}#module-rom #romPrintFreight{display:block!important;font-weight:700;margin:6px 0 10px;color:#111}#module-rom .rom-print-factor{display:inline!important;color:#111;font-weight:600}#module-rom .cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}#module-rom .metric{padding:7px;break-inside:avoid}#module-rom .metric strong{font-size:15pt}#module-rom .rom-group{margin-top:12px}#module-rom .rom-group h3{font-size:11pt;break-after:avoid}#module-rom .scroll{overflow:visible!important}#module-rom .rom-screen-table{display:none!important}#module-rom .rom-print-table{display:table!important;min-width:0!important;width:100%;table-layout:fixed;font-size:8pt;border-collapse:collapse}#module-rom .rom-print-table th,#module-rom .rom-print-table td{border:1px solid #222;padding:5px 4px;vertical-align:middle;overflow-wrap:anywhere;line-height:1.2;color:#111}#module-rom .rom-print-table th{background:#ddd!important;color:#111!important;text-align:center}#module-rom .rom-print-table th:nth-child(5){background:#c9d8e8!important;color:#111!important;font-size:8.5pt;font-weight:800}#module-rom .rom-print-table tbody td:nth-child(5){background:#edf3f9!important;color:#111!important;font-size:9.5pt;font-weight:800;border-left:1.5px solid #52677d;border-right:1.5px solid #52677d;white-space:nowrap}#module-rom .rom-print-table tfoot td{border-top:2px solid #111;font-weight:700;padding:8px 5px;background:#eee!important;color:#111!important}#module-rom .rom-print-grand-label{text-align:right!important}#module-rom .rom-print-grand-total{text-align:right!important;white-space:nowrap}#module-rom .rom-print-table th:nth-child(1){width:9%}#module-rom .rom-print-table th:nth-child(2){width:43%}#module-rom .rom-print-table th:nth-child(3){width:8%}#module-rom .rom-print-table th:nth-child(4){width:12%}#module-rom .rom-print-table th:nth-child(5){width:14%}#module-rom .rom-print-table th:nth-child(6){width:14%}#module-rom .rom-table{min-width:0!important;width:100%;table-layout:fixed;font-size:8pt}#module-rom .rom-table th,#module-rom .rom-table td{padding:5px 4px;overflow-wrap:anywhere;line-height:1.25;color:#111}#module-rom .rom-table th{background:#333!important;color:#fff!important}#module-rom .rom-table td:nth-child(2){min-width:0;font-size:8pt}#module-rom .rom-table th:nth-child(1){width:7%}#module-rom .rom-table th:nth-child(2){width:27%}#module-rom .rom-table th:nth-child(3){width:6%}#module-rom .rom-table th:nth-child(4){width:8%}#module-rom .rom-table th:nth-child(5){width:9%}#module-rom .rom-table th:nth-child(6){width:9%}#module-rom .rom-table th:nth-child(7){width:12%}#module-rom .rom-table th:nth-child(8){width:12%}#module-rom .rom-table th:nth-child(9){width:10%}#module-rom .rom-table td:last-child{min-width:0;font-size:8pt}#module-rom .rom-table .rom-warn,#module-rom .rom-warn{color:#a34b08!important}#module-rom .rom-table .rom-ok,#module-rom .rom-ok{color:#16803c!important}#module-rom .rom-table thead{display:table-header-group}#module-rom .rom-table tr{break-inside:avoid;page-break-inside:avoid}}</style><script>
 (()=>{
 function romPackSize(desc){
-  const text=desc.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+  const text=desc.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\s-(?=\s)/g,'').replace(/\s+/g,' ');
   const found=new Set();
   for(const m of text.matchAll(/\b(?:PACOTES?|PCT|PT)\s*(?:C\s*\/\s*|COM\s+|DE\s+|CONTENDO\s+)(\d+)\s*(?:PECAS?|UNIDADES?|UN\b|UND\b|PCS?\b)/g)){const n=Number(m[1]);if(Number.isSafeInteger(n)&&n>0)found.add(n)}
   for(const m of text.matchAll(/\b(\d+)\s*(?:PECAS?|UNIDADES?|UN\b|UND\b|PCS?\b)\s*(?:POR|\/)\s*(?:PACOTE|PCT|PT)\b/g)){const n=Number(m[1]);if(Number.isSafeInteger(n)&&n>0)found.add(n)}
@@ -114,11 +114,20 @@ function romForroRule(desc,unit){
  const text=desc.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
  return /^(PT|PCT|PAC|PACOTE|PK)$/.test(unit)&&/\bFORRO\b/.test(text)&&!/\b(?:ACESSORIOS?|ARREMATES?|SANCAS?|PAINE[LI]S?)\b/.test(text)&&/\b200\s*[X×]\s*[0O]?8\s*MM\b/.test(text)?12:null;
 }
+function romEraseLines(ctx,w,h){
+ const img=ctx.getImageData(0,0,w,h),d=img.data,dark=new Uint8Array(w*h),erase=new Uint8Array(w*h);
+ for(let p=0;p<w*h;p++)dark[p]=d[p*4]+d[p*4+1]+d[p*4+2]<384?1:0;
+ const scan=(lines,length,at)=>{for(let l=0;l<lines;l++){let start=0;for(let i=0;i<=length;i++){if(i<length&&dark[at(l,i)])continue;if(i-start>=72)for(let j=start;j<i;j++)erase[at(l,j)]=1;start=i+1}}};
+ scan(h,w,(y,x)=>y*w+x);scan(w,h,(x,y)=>y*w+x);
+ for(let p=0;p<w*h;p++)if(erase[p])d[p*4]=d[p*4+1]=d[p*4+2]=255;
+ ctx.putImageData(img,0,0);
+}
 async function romOcrContent(page,ocrWorker){
- const scale=2.5,viewport=page.getViewport({scale}),canvas=document.createElement('canvas');
+ const scale=3,viewport=page.getViewport({scale}),canvas=document.createElement('canvas');
  canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
  const ctx=canvas.getContext('2d',{willReadFrequently:true});
  await page.render({canvasContext:ctx,viewport}).promise;
+ romEraseLines(ctx,canvas.width,canvas.height);
  const result=await ocrWorker.recognize(canvas);
  const words=(result.data.words||[]).filter(w=>w.text?.trim()&&w.confidence>=35);
  const items=words.map(w=>{const x=w.bbox.x0/scale,y=w.bbox.y0/scale;
@@ -141,12 +150,12 @@ function romParsePage(content,pageNumber){
  const words=headerLine.items.sort((a,b)=>a.x-b.x);
  const find=(rx,from=-Infinity)=>words.find(i=>i.x>from&&rx.test(norm(i.s)));
  const sku=find(/^SKU$/),ncm=find(/^NCM$/),un=find(/^(UN|UND|UNID)$/),qt=find(/^(QTDE?|QTD)$/);
- const val=find(/^(VLR|VALOR|UNITARIO|UNIT)$/,(qt?.x??-Infinity));
+ const val=find(/^(VLR|VALOR)(UNIT\.?)?$/,(qt?.x??-Infinity));
  const total=find(/^TOTAL$/,(qt?.x??-Infinity));
  if(!sku||!ncm||!un||!qt||!val||!(sku.x<ncm.x&&ncm.x<un.x&&un.x<qt.x&&qt.x<val.x))
   return {rows:[],warning:'Página '+pageNumber+': cabeçalho localizado, mas as colunas SKU, NCM, UN, QTDE e VLR UNIT não foram identificadas. Confira o formato do PDF.'};
  const next=(x)=>words.find(i=>i.x>x)?.x??Infinity;
- const skuEnd=(sku.x+ncm.x)/2,ncmStart=(sku.x+ncm.x)/2,ncmEnd=(ncm.x+un.x)/2,unitStart=(ncm.x+un.x)/2,qtyStart=(un.x+qt.x)/2,qtyEnd=(qt.x+val.x)/2;
+ const skuEnd=sku.x+(ncm.x-sku.x)*0.13,descEnd=ncm.x-(un.x-ncm.x)/2,unitStart=(ncm.x+un.x)/2,qtyStart=(un.x+qt.x)/2,qtyEnd=(qt.x+val.x)/2;
  const totalHeader=total||[...words].reverse().find(i=>/^TOTAL$/i.test(i.s));
  const footer=items.filter(i=>i.y>headerLine.y&&/^(OBSERVACAO|TOTAIS|PAGAMENTO|PAGINA\s*\d)/.test(norm(i.s))).sort((a,b)=>a.y-b.y)[0];
  const stop=footer?.y??Infinity;
@@ -154,7 +163,7 @@ function romParsePage(content,pageNumber){
  const rows=[],warnings=[];
  for(let k=0;k<anchors.length;k++){
   const a=anchors[k],same=items.filter(i=>Math.abs(i.y-a.y)<4);
-  const nc=same.filter(i=>i.x>=ncmStart&&i.x<ncmEnd&&/^\d{8}$/.test(i.s));
+  const nc=same.filter(i=>i.x>=descEnd&&i.x<unitStart&&/^\d{8}$/.test(i.s));
   const us=same.filter(i=>i.x>=unitStart&&i.x<qtyStart&&/^[A-Za-zÀ-ÿ]{1,5}$/.test(i.s));
   const qs=same.filter(i=>i.x>=qtyStart&&i.x<qtyEnd&&/^\d+(?:\.\d{3})*(?:,\d+)?$/.test(i.s));
   if(!nc.length||!us.length||!qs.length){warnings.push('SKU '+a.s+': quantidade/unidade não reconhecida.');continue}
@@ -162,7 +171,7 @@ function romParsePage(content,pageNumber){
   if(!Number.isFinite(qty)||qty<=0)continue;
   const before=k?(anchors[k-1].y+a.y)/2:Math.max(headerLine.y+1,a.y-20);
   const after=k+1<anchors.length?(a.y+anchors[k+1].y)/2:Math.min(stop,a.y+20);
-  const desc=items.filter(i=>i.x>=skuEnd&&i.x<ncmStart+((ncmStart-skuEnd)*0.98)&&i.y>=before&&i.y<after).sort((a,b)=>Math.abs(a.y-b.y)<2?a.x-b.x:a.y-b.y).map(i=>i.s).join(' ');
+  const desc=items.filter(i=>i.x>=skuEnd&&i.x<descEnd&&i.y>=before&&i.y<after).sort((a,b)=>Math.abs(a.y-b.y)<2?a.x-b.x:a.y-b.y).map(i=>i.s).join(' ');
   const totalParts=totalHeader?items.filter(i=>i.y>=before&&i.y<after&&i.x>=totalHeader.x-12).sort((a,b)=>Math.abs(a.y-b.y)<2?a.x-b.x:a.y-b.y):[];
   const amounts=[...totalParts.map(i=>i.s).join(' ').matchAll(/(?:R\$\s*)?(-?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2})(?!\d)/g)];
   const cents=amounts.length?Math.round(Number(amounts[amounts.length-1][1].replace(/\./g,'').replace(',','.'))*100):null;
@@ -195,6 +204,13 @@ function romNoteNumbers(content){
   if(match[1].trim())continue;
   const next=items.filter(i=>Math.abs(i.transform[5]-item.transform[5])<2.5&&i.transform[4]>item.transform[4]).sort((a,b)=>a.transform[4]-b.transform[4])[0];
   const found=next&&romNorm(next.str).match(number);if(found)notes.add(found[1]);
+ }
+ // O OCR separa "N." e "NOTA:" em palavras diferentes.
+ for(const item of items){
+  const nota=item.str.trim().match(/^NOTA:?\s*(\d*)$/i);if(!nota)continue;
+  const line=items.filter(i=>Math.abs(i.transform[5]-item.transform[5])<4).sort((a,b)=>a.transform[4]-b.transform[4]),k=line.indexOf(item);
+  const found=nota[1]||line[k+1]?.str.trim()||'';
+  if(/^N[.º°]?$/i.test(line[k-1]?.str.trim()||'')&&/^\d+$/.test(found))notes.add(found);
  }
  return [...notes];
 }
@@ -336,6 +352,7 @@ g('romPdf').onchange=async()=>{
        const createWorker=tess.createWorker||tess.default?.createWorker;
        if(typeof createWorker!=='function')throw new Error('Biblioteca OCR carregada sem a função createWorker.');
        ocrWorker=await createWorker('por+eng',1,{logger:m=>{if(m.status==='recognizing text')g('romStatus').textContent='Reconhecendo texto da página '+n+'… '+Math.round((m.progress||0)*100)+'%';}});
+       await ocrWorker.setParameters({tessedit_pageseg_mode:'11'});
       }
       content=await romOcrContent(page,ocrWorker);
      }catch(ocrError){warnings.push('Página '+n+': não foi possível aplicar OCR ('+ocrError.message+').');}
