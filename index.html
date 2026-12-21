@@ -222,7 +222,7 @@ const render=()=>{
   for(const h of ['SKU','DESCRIÇÃO','NCM','UN','QTDE','VLR UNIT.','VLR TOT.'])add(printHr,'th',h);
   const printBody=add(printTable,'tbody');
   const wrap=add(group,'div',undefined,'scroll rom-screen-table'),table=add(wrap,'table',undefined,'rom-table'),head=add(table,'thead'),hr=add(head,'tr');
-  for(const h of ['SKU','Descrição','UN original','Qtd. original','Unid. por pacote','Total em unidades','Valor total (R$)','Valor por unidade (R$)','Situação'])add(hr,'th',h);
+  for(const h of ['SKU','Descrição','UN original','Qtd. original','Unid. por pacote','Total em unidades','Valor total (R$)','Valor por unidade (R$)'])add(hr,'th',h);
   const body=add(table,'tbody');
   for(const r of f.rows){
    const printRow=add(printBody,'tr');
@@ -231,7 +231,7 @@ const render=()=>{
    const tr=add(body,'tr');
    for(const t of [r.sku,r.desc,r.unit,fmt(r.qty)])add(tr,'td',t);
    const factorCell=add(tr,'td'),input=add(factorCell,'input'),printFactor=add(factorCell,'span',undefined,'print-only rom-print-factor');input.type='number';input.min='1';input.step='1';input.inputMode='numeric';input.placeholder='Informar';input.value=r.factor??'';input.disabled=r.single;input.setAttribute('aria-label','Unidades por pacote do SKU '+r.sku);input.className='rom-factor';
-   const total=add(tr,'td'),valueCell=add(tr,'td',r.totalCents===null?'—':romMoney(r.totalCents/100)),unitValue=add(tr,'td'),status=add(tr,'td');
+   const total=add(tr,'td'),valueCell=add(tr,'td',r.totalCents===null?'—':romMoney(r.totalCents/100)),unitValue=add(tr,'td');
    if(r.totalCents===null)valueCell.className='rom-warn';
    const update=()=>{
     const ready=completed(r),ok=valid(r);
@@ -241,8 +241,7 @@ const render=()=>{
     unitValue.textContent=unitPrice!==null?romMoney(unitPrice,6):'—';
     unitValue.className=ready&&r.totalCents!==null?'rom-total':'rom-warn';
     printQty.textContent=ready?fmt(units):'—';printUnit.textContent=unitPrice!==null?romMoney(unitPrice,6):'—';printTotal.textContent=lineTotal!==null?romMoney(lineTotal):'—';
-    status.textContent=ready?(r.single?'Já em unidades':r.source==='automatico'?(r.memoryConflict?'Automático (PDF diverge do salvo)':'Automático'):r.source==='regra'?'Automático · 12 UN/PCT':r.source==='memorizado'?'Memorizado':r.source==='salvo'?'Manual · salvo':r.source==='nao-salvo'?'Manual · não salvo':'Manual'):ok?'Conferir fração':r.isPack?'Informar unid./pacote':'Conferir unidade original';
-    status.className=ready?'rom-ok':'rom-warn';tr.classList.toggle('rom-pending-row',!ready);input.setAttribute('aria-invalid',String(!ready));total.className=ready?'rom-total':'rom-warn';
+    tr.classList.toggle('rom-pending-row',!ready);input.setAttribute('aria-invalid',String(!ready));total.className=ready?'rom-total':'rom-warn';
    };
    rowRefresh.set(r,()=>{input.value=r.factor??'';update()});
    input.addEventListener('input',()=>{
