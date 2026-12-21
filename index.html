@@ -114,6 +114,19 @@ function romForroRule(desc,unit){
  const text=desc.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
  return /^(PT|PCT|PAC|PACOTE|PK)$/.test(unit)&&/\bFORRO\b/.test(text)&&!/\b(?:ACESSORIOS?|ARREMATES?|SANCAS?|PAINE[LI]S?)\b/.test(text)&&/\b200\s*[X×]\s*[0O]?8\s*MM\b/.test(text)?12:null;
 }
+async function romOcrContent(page,ocrWorker){
+ const scale=2.5,viewport=page.getViewport({scale}),canvas=document.createElement('canvas');
+ canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});
+ await page.render({canvasContext:ctx,viewport}).promise;
+ const result=await ocrWorker.recognize(canvas);
+ const words=(result.data.words||[]).filter(w=>w.text?.trim()&&w.confidence>=35);
+ const items=words.map(w=>{const x=w.bbox.x0/scale,y=w.bbox.y0/scale;
+  return {str:w.text.trim(),width:(w.bbox.x1-w.bbox.x0)/scale,transform:[1,0,0,1,x,-y]};
+ });
+ canvas.width=canvas.height=1;
+ return {items};
+}
 function romParsePage(content,pageNumber){
   const items=content.items.filter(i=>i.str?.trim()&&i.transform).map(i=>({s:i.str.trim(),x:i.transform[4],y:-i.transform[5],w:i.width||0}));
   const header=items.find(i=>/^SKU$/i.test(i.s));
@@ -300,7 +313,19 @@ g('romPdf').onchange=async()=>{
    if(files.has(hash))continue;
    doc=await lib.getDocument({data:new Uint8Array(data),isEvalSupported:false}).promise;
    const rows=[],warnings=[],notes=new Set();let company='';
-   for(let n=1;n<=doc.numPages;n++){const page=await doc.getPage(n),content=await page.getTextContent();if(!company)company=romCompany(content);for(const note of romNoteNumbers(content))notes.add(note);const result=romParsePage(content,n);rows.push(...result.rows);if(result.warning)warnings.push(result.warning);page.cleanup()}
+   let ocrWorker=null;
+   for(let n=1;n<=doc.numPages;n++){
+    const page=await doc.getPage(n);let content=await page.getTextContent();
+    if(!content.items.some(i=>/^SKU$/i.test(i.str?.trim()||''))){
+     try{
+      if(!ocrWorker){const tess=await import('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.esm.min.js');ocrWorker=await tess.createWorker('por+eng');}
+      content=await romOcrContent(page,ocrWorker);
+     }catch(ocrError){warnings.push('Página '+n+': não foi possível aplicar OCR ('+ocrError.message+').');}
+    }
+    if(!company)company=romCompany(content);for(const note of romNoteNumbers(content))notes.add(note);
+    const result=romParsePage(content,n);rows.push(...result.rows);if(result.warning)warnings.push(result.warning);page.cleanup();
+   }
+   if(ocrWorker){await ocrWorker.terminate();ocrWorker=null;}
    for(const r of rows){r.company=company;applyMemory(r)}
    files.set(hash,{name:f.name,pages:doc.numPages,rows,warnings,notes:[...notes]});
   }catch(e){errors.push(f.name+': '+e.message)}finally{if(doc)try{await doc.destroy()}catch(e){}}}
