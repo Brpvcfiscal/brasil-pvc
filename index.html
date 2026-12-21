@@ -128,41 +128,52 @@ async function romOcrContent(page,ocrWorker){
  return {items};
 }
 function romParsePage(content,pageNumber){
-  const items=content.items.filter(i=>i.str?.trim()&&i.transform).map(i=>({s:i.str.trim(),x:i.transform[4],y:-i.transform[5],w:i.width||0}));
-  const header=items.find(i=>/^SKU$/i.test(i.s));
-  if(!header)return {rows:[],warning:'Página '+pageNumber+': cabeçalho SKU não encontrado.'};
-  const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
-  const h=rx=>items.find(i=>Math.abs(i.y-header.y)<3&&rx.test(norm(i.s)));
-  const ncm=h(/^NCM$/),un=h(/^UN(?:ID\.?)?$/),qt=h(/^QTDE\.?$|^QTD\.?$/),val=h(/^VLR\s*UNIT/),totalHeader=h(/^TOTAL$/),discountHeader=h(/^DESC\.?$/);
-  if(!ncm||!un||!qt||!val||!(header.x<ncm.x&&ncm.x<un.x&&un.x<qt.x&&qt.x<val.x))return {rows:[],warning:'Página '+pageNumber+': colunas do romaneio não reconhecidas.'};
-  const scale=(ncm.x-header.x)/177.16;
-  const skuEnd=header.x+25*scale, descEnd=ncm.x-8*scale,unitStart=un.x-8*scale,qtyStart=qt.x-8*scale,qtyEnd=val.x-3*scale;
-  const footer=items.filter(i=>i.y>header.y&&/^(OBSERVACAO|TOTAIS|PAGAMENTO|PAGINA\s+\d)/.test(norm(i.s))).sort((a,b)=>a.y-b.y)[0];
-  const stop=footer?.y??Infinity;
-  const anchors=items.filter(i=>i.y>header.y+4&&i.y<stop&&i.x<skuEnd&&/^\d{2,12}$/.test(i.s)).sort((a,b)=>a.y-b.y);
-  const rows=[],warnings=[];
-  for(let k=0;k<anchors.length;k++){
-    const a=anchors[k], same=items.filter(i=>Math.abs(i.y-a.y)<2.5*scale);
-    const near=(low,high,rx)=>same.filter(i=>i.x>=low&&i.x<high&&rx.test(i.s));
-    const nc=near(descEnd,unitStart,/^\d{8}$/),us=near(unitStart,qtyStart,/^[A-Za-zÀ-ÿ]{1,5}$/),qs=near(qtyStart,qtyEnd,/^\d+(?:\.\d{3})*(?:,\d+)?$/);
-    if(nc.length!==1||us.length!==1||qs.length!==1){warnings.push('SKU '+a.s+': quantidade ou unidade não reconhecida.');continue}
-    const qty=Number(qs[0].s.replace(/\./g,'').replace(',','.'));
-    if(!Number.isFinite(qty)||qty<=0){warnings.push('SKU '+a.s+': quantidade inválida.');continue}
-    const before=k? (anchors[k-1].y+a.y)/2: Math.max(header.y+1,a.y-Math.min(24*scale,anchors[k+1]?(anchors[k+1].y-a.y)/2:24*scale));
-    const after=k+1<anchors.length?(a.y+anchors[k+1].y)/2:Math.min(stop,a.y+Math.min(24*scale,k?(a.y-anchors[k-1].y)/2:24*scale));
-    const desc=items.filter(i=>i.x>=skuEnd&&i.x<descEnd&&i.y>=before&&i.y<after).sort((a,b)=>Math.abs(a.y-b.y)<2?a.x-b.x:a.y-b.y).map(i=>i.s).join(' ');
-    const totalParts=totalHeader?items.filter(i=>i.y>=before&&i.y<after&&i.x+i.w>totalHeader.x-10*scale&&(!discountHeader||i.x>discountHeader.x+4*scale)).sort((a,b)=>Math.abs(a.y-b.y)<2?a.x-b.x:a.y-b.y):[];
-    const amounts=[...totalParts.map(i=>i.s).join(' ').matchAll(/(?:R\$\s*)?(-?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2})(?!\d)/g)];
-    const cents=amounts.length===1?Math.round(Number(amounts[0][1].replace(/\./g,'').replace(',','.'))*100):null;
-    const totalCents=Number.isSafeInteger(cents)&&cents>=0?cents:null;
-    if(totalCents===null)warnings.push('SKU '+a.s+': valor da coluna TOTAL não identificado.');
-    const unit=norm(us[0].s),single=/^(UN|UND|UNID|PC|PÇ|PCS|PCA|PECA)$/.test(suppress(unit)),isPack=/^(PT|PCT|PAC|PACOTE|PK|CX|FD|FDO)$/.test(unit);
-    const auto=isPack?romPackSize(desc):single?1:null;
-    const rule=auto===null&&isPack?romForroRule(desc,unit):null;
-    rows.push({sku:a.s,desc,ncm:nc[0].s,unit:us[0].s,qty,totalCents,isPack,single,auto,rule,factor:auto??rule,source:auto!==null?'automatico':rule!==null?'regra':null,page:pageNumber});
-    if(!desc)warnings.push('SKU '+a.s+': descrição não identificada.');
-  }
-  return {rows,warning:warnings.join(' ')||(!rows.length?'Página '+pageNumber+': nenhum item identificado.':'')};
+ const items=content.items.filter(i=>i.str?.trim()&&i.transform).map(i=>({s:i.str.trim(),x:i.transform[4],y:-i.transform[5],w:i.width||0}));
+ const norm=s=>s.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9.]/g,'');
+ const lines=[];
+ for(const it of [...items].sort((a,b)=>a.y-b.y||a.x-b.x)){
+  let line=lines.find(l=>Math.abs(l.y-it.y)<4);
+  if(!line){line={y:it.y,items:[]};lines.push(line)}
+  line.items.push(it);
+ }
+ const headerLine=lines.find(l=>l.items.some(i=>/^SKU$/i.test(i.s))&&l.items.some(i=>/^NCM$/i.test(i.s)));
+ if(!headerLine)return {rows:[],warning:'Página '+pageNumber+': cabeçalho SKU/NCM não identificado.'};
+ const words=headerLine.items.sort((a,b)=>a.x-b.x);
+ const find=(rx,from=-Infinity)=>words.find(i=>i.x>from&&rx.test(norm(i.s)));
+ const sku=find(/^SKU$/),ncm=find(/^NCM$/),un=find(/^(UN|UND|UNID)$/),qt=find(/^(QTDE?|QTD)$/);
+ const val=find(/^(VLR|VALOR)$/,(qt?.x??-Infinity));
+ const total=find(/^TOTAL$/,(qt?.x??-Infinity));
+ if(!sku||!ncm||!un||!qt||!val||!(sku.x<ncm.x&&ncm.x<un.x&&un.x<qt.x&&qt.x<val.x))
+  return {rows:[],warning:'Página '+pageNumber+': cabeçalho localizado, mas as colunas SKU, NCM, UN, QTDE e VLR UNIT não foram identificadas. Confira o formato do PDF.'};
+ const next=(x)=>words.find(i=>i.x>x)?.x??Infinity;
+ const skuEnd=(sku.x+ncm.x)/2,descEnd=(ncm.x+un.x)/2,unitStart=(ncm.x+un.x)/2,qtyStart=(un.x+qt.x)/2,qtyEnd=(qt.x+val.x)/2;
+ const totalHeader=total||[...words].reverse().find(i=>/^TOTAL$/i.test(i.s));
+ const footer=items.filter(i=>i.y>headerLine.y&&/^(OBSERVACAO|TOTAIS|PAGAMENTO|PAGINA\\s*\\d)/.test(norm(i.s))).sort((a,b)=>a.y-b.y)[0];
+ const stop=footer?.y??Infinity;
+ const anchors=items.filter(i=>i.y>headerLine.y+3&&i.y<stop&&i.x<skuEnd&&/^\\d{2,12}$/.test(i.s)).sort((a,b)=>a.y-b.y);
+ const rows=[],warnings=[];
+ for(let k=0;k<anchors.length;k++){
+  const a=anchors[k],same=items.filter(i=>Math.abs(i.y-a.y)<4);
+  const nc=same.filter(i=>i.x>=descEnd&&i.x<unitStart&&/^\\d{8}$/.test(i.s));
+  const us=same.filter(i=>i.x>=unitStart&&i.x<qtyStart&&/^[A-Za-zÀ-ÿ]{1,5}$/.test(i.s));
+  const qs=same.filter(i=>i.x>=qtyStart&&i.x<qtyEnd&&/^\\d+(?:\\.\\d{3})*(?:,\\d+)?$/.test(i.s));
+  if(!nc.length||!us.length||!qs.length){warnings.push('SKU '+a.s+': quantidade/unidade não reconhecida.');continue}
+  const qty=Number(qs[0].s.replace(/\\./g,'').replace(',','.'));
+  if(!Number.isFinite(qty)||qty<=0)continue;
+  const before=k?(anchors[k-1].y+a.y)/2:Math.max(headerLine.y+1,a.y-20);
+  const after=k+1<anchors.length?(a.y+anchors[k+1].y)/2:Math.min(stop,a.y+20);
+  const desc=items.filter(i=>i.x>=skuEnd&&i.x<descEnd&&i.y>=before&&i.y<after).sort((a,b)=>Math.abs(a.y-b.y)<2?a.x-b.x:a.y-b.y).map(i=>i.s).join(' ');
+  const totalParts=totalHeader?items.filter(i=>i.y>=before&&i.y<after&&i.x>=totalHeader.x-12).sort((a,b)=>Math.abs(a.y-b.y)<2?a.x-b.x:a.y-b.y):[];
+  const amounts=[...totalParts.map(i=>i.s).join(' ').matchAll(/(?:R\\$\\s*)?(-?(?:\\d{1,3}(?:\\.\\d{3})+|\\d+),\\d{2})(?!\\d)/g)];
+  const cents=amounts.length?Math.round(Number(amounts[amounts.length-1][1].replace(/\\./g,'').replace(',','.'))*100):null;
+  const totalCents=Number.isSafeInteger(cents)&&cents>=0?cents:null;
+  if(totalCents===null)warnings.push('SKU '+a.s+': valor TOTAL não identificado.');
+  const unit=norm(us[0].s),single=/^(UN|UND|UNID|PC|PCS|PCA|PECA)$/.test(suppress(unit)),isPack=/^(PT|PCT|PAC|PACOTE|PK|CX|FD|FDO)$/.test(unit);
+  const auto=isPack?romPackSize(desc):single?1:null,rule=auto===null&&isPack?romForroRule(desc,unit):null;
+  rows.push({sku:a.s,desc,ncm:nc[0].s,unit:us[0].s,qty,totalCents,isPack,single,auto,rule,factor:auto??rule,source:auto!==null?'automatico':rule!==null?'regra':null,page:pageNumber});
+  if(!desc)warnings.push('SKU '+a.s+': descrição não identificada.');
+ }
+ return {rows,warning:warnings.join(' ')||(!rows.length?'Página '+pageNumber+': nenhum item identificado.':'')};
 }
 function suppress(s){return s.replace(/Ç/g,'C')}
 
