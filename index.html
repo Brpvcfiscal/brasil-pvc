@@ -318,7 +318,14 @@ g('romPdf').onchange=async()=>{
     const page=await doc.getPage(n);let content=await page.getTextContent();
     if(!content.items.some(i=>/^SKU$/i.test(i.str?.trim()||''))){
      try{
-      if(!ocrWorker){const tess=await import('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.esm.min.js');ocrWorker=await tess.createWorker('por+eng');}
+      if(!ocrWorker){
+       let tess;
+       try{tess=await import('https://cdn.jsdelivr.net/npm/tesseract.js@5/+esm');}
+       catch(firstImportError){tess=await import('https://esm.sh/tesseract.js@5?bundle');}
+       const createWorker=tess.createWorker||tess.default?.createWorker;
+       if(typeof createWorker!=='function')throw new Error('Biblioteca OCR carregada sem a função createWorker.');
+       ocrWorker=await createWorker('por+eng',1,{logger:m=>{if(m.status==='recognizing text')g('romStatus').textContent='Reconhecendo texto da página '+n+'… '+Math.round((m.progress||0)*100)+'%';}});
+      }
       content=await romOcrContent(page,ocrWorker);
      }catch(ocrError){warnings.push('Página '+n+': não foi possível aplicar OCR ('+ocrError.message+').');}
     }
