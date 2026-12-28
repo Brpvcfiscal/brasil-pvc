@@ -99,8 +99,17 @@ async function parseSaida(f){
  const monHeader=/\\bMONARCO\\b/.test(headerIdentity);
  const araHeader=/AR[\\s._-]*ALUMI+NI+O+/.test(headerIdentity);
  if(monHeader&&araHeader)throw Error('Cabeçalho com identificação conflitante de empresa/filial.');
- if(monHeader||araHeader){
-  const key=monHeader?'canuto':'ara';
+ if(monHeader){
+  const summary=allLines.filter(l=>/^\\s*Serviços\\s*:/i.test(l)&&/\\bTotal\\s*:/i.test(l));
+  if(summary.length!==1)throw Error('Total das saídas da MONARCO não identificado no resumo do relatório.');
+  const match=summary[0].match(/\\bTotal\\s*:\\s*([\\d.]+,\\d{2})/i);
+  if(!match)throw Error('Valor total das saídas da MONARCO ilegível.');
+  const value=Math.round(Number(match[1].replaceAll('.','').replace(',','.'))*100);
+  if(!Number.isSafeInteger(value)||value<0)throw Error('Valor total das saídas da MONARCO inválido.');
+  return {data:{canuto:value},period:window.movReadPeriod(allLines)};
+ }
+ if(araHeader){
+  const key='ara';
   if(allLines.some(l=>/Vendas\\s*-\\s*Normal/i.test(l))){
    const totals=allLines.filter(l=>/^\\s*Totais\\s*:/i.test(l));
    if(totals.length!==1)throw Error('Total de vendas não identificado no cabeçalho da empresa.');
