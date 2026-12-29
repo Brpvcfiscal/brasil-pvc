@@ -128,7 +128,84 @@ window.movReadPeriod=function(lines){const ranges=new Set();const add=(a,b)=>{if
 window.movUpdatePeriod=function(type,batches){window.movPeriods[type]=Array.from(batches.values(),b=>b.period||[]);const all=Object.values(window.movPeriods).flat();const ranges=[...new Set(all.flat())];const months=new Set();for(const range of ranges){const dates=range.match(/\d{2}\/\d{2}\/\d{4}/g)||[];if(dates.length===2){let [d,m,y]=dates[0].split('/').map(Number),[dd,mm,yy]=dates[1].split('/').map(Number);if(m>=1&&m<=12&&mm>=1&&mm<=12&&yy*12+mm>=y*12+m&&yy*12+mm-y*12-m<=120){for(let i=y*12+m-1;i<=yy*12+mm-1;i++)months.add(new Date(Math.floor(i/12),i%12,15).toLocaleDateString('pt-BR',{month:'long',year:'numeric'}).replace(' de ',' / ').toUpperCase());}}}const el=document.getElementById('movPeriod');el.textContent=(months.size?[...months].join(' · '):'PERÍODO NÃO IDENTIFICADO')+(all.some(x=>!x.length)&&months.size?' — PERÍODO PARCIAL':'');el.title=ranges.join(' | ');let note=document.getElementById('movPeriodNote');if(!note){note=document.createElement('p');note.id='movPeriodNote';note.style.cssText='text-align:center;font-size:12px';el.after(note);}note.textContent=ranges.length>1?'Períodos dos PDFs: '+ranges.join(' | '):ranges[0]||'';};
 </script><script>window.brSave={read(k){try{return JSON.parse(localStorage.getItem('brpvc-data-v1-'+k)||'null')}catch(e){return null}},write(k,v){localStorage.setItem('brpvc-data-v1-'+k,JSON.stringify(v))},drop(k){try{localStorage.removeItem('brpvc-data-v1-'+k)}catch(e){}},handlers:{},busy:{}};</script><script type="module">
 const $=id=>document.getElementById(id);$('printReport').onclick=()=>{if($('result').hidden||$('printReport').disabled)return;$('printSource').textContent='Limite crítico selecionado: '+$('limit').value+'% | Arquivo: '+($('pdf').files[0]?.name||'')+' | Impressão: '+new Date().toLocaleDateString('pt-BR');window.print();};const money=n=>(n/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});const pct=n=>n.toLocaleString('pt-BR',{maximumFractionDigits:6,minimumFractionDigits:2})+'%';function cents(s){s=s.trim().replace(/^R\$\s*/,'');if(!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{2})?$/.test(s))throw Error('Valor inválido: '+s);const n=Math.round(Number(s.replaceAll('.','').replace(',','.'))*100);if(!Number.isSafeInteger(n))throw Error('Valor fora do limite');return n}function clear(){ $('result').hidden=true;$('advice').hidden=true;$('error').textContent='';}for(const id of ['rows','total'])$(id).addEventListener('input',()=>{clear();$('confirmed').checked=false});$('confirmed').addEventListener('change',clear);
-$('pdf').onchange=async()=>{clear();$('rows').value='';$('total').value='';$('raw').textContent='';$('confirmed').checked=false;const f=$('pdf').files[0];if(!f)return;$('status').textContent='Lendo PDF…';try{const lib=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs');lib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';const doc=await lib.getDocument({data:new Uint8Array(await f.arrayBuffer()),isEvalSupported:false}).promise;let lines=[],empty=[];for(let i=1;i<=doc.numPages;i++){const p=await doc.getPage(i),c=await p.getTextContent();const groups=[];for(const item of c.items){if(!item.str?.trim())continue;let g=groups.find(g=>Math.abs(g.y-item.transform[5])<2);if(!g){g={y:item.transform[5],items:[]};groups.push(g)}g.items.push(item)}if(!groups.length)empty.push(i);lines.push(...groups.sort((a,b)=>b.y-a.y).map(g=>g.items.sort((a,b)=>a.transform[4]-b.transform[4]).map(t=>t.str).join(' ').trim()))}let rows=[],totals=[],unknown=[],client=null;const amount=/(?:R\$\s*)?((?:\d{1,3}(?:\.\d{3})+|\d+),\d{2})(?!\d)/g;for(const line of lines){const c=line.match(/^Cliente\s*:?\s+(\d+)\s*[-–]\s*(.+)$/i);if(c){if(client)unknown.push('Sem total: '+client.join(' - '));client=[c[1],c[2].trim()];continue}if(/^Cliente\b/i.test(line)){unknown.push('Cliente não reconhecido: '+line);if(client)unknown.push('Sem total: '+client.join(' - '));client=null;continue}if(/^Total\s+do\s+Cliente\b/i.test(line)){const values=[...line.matchAll(amount)];if(client&&values.length===1){rows.push(`${client[0]};${client[1]};${values[0][1]}`);client=null}else{unknown.push('Total do cliente ausente ou ambíguo: '+line);if(client)unknown.push('Sem total: '+client.join(' - '));client=null}continue}if(/^(?:Total\s+geral|Total\s+do\s+per[ií]odo|Faturamento\s+total)\b/i.test(line)){const values=[...line.matchAll(amount)];if(values.length===1)totals.push(values[0][1]);else unknown.push('Total geral ambíguo: '+line)}}if(client)unknown.push('Sem total: '+client.join(' - '));if($('pdf').files[0]!==f)return;$('rows').value=rows.join('\n');if(totals.length===1)$('total').value=totals[0];$('raw').textContent='PENDÊNCIAS DE EXTRAÇÃO:\n'+unknown.join('\n')+'\n\nTEXTO COMPLETO:\n'+lines.join('\n');$('status').textContent=`${rows.length} registros candidatos. ${unknown.length} pendências de extração. ${totals.length===1?'Total identificado.':'Total geral não identificado; será usada a soma dos clientes extraídos.'} ${empty.length?'Páginas sem texto: '+empty.join(', ')+'. Não foi possível extrair seu conteúdo.':''}`;if(unknown.length||empty.length||totals.length>1){$('error').textContent='Extração incompleta ou ambígua. Cálculo bloqueado.';return;}$('confirmed').checked=true;$('calc').click();}catch(e){if($('pdf').files[0]!==f)return;$('status').textContent='Não foi possível ler o PDF: '+e.message+'. Confira a conexão e o arquivo.'}};
+$('pdf').onchange=async()=>{
+ clear();$('rows').value='';$('total').value='';$('raw').textContent='';$('confirmed').checked=false;
+ const f=$('pdf').files[0];if(!f)return;
+ $('status').textContent='Lendo PDF…';
+ try{
+  const lib=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs');
+  lib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+  const doc=await lib.getDocument({data:new Uint8Array(await f.arrayBuffer()),isEvalSupported:false}).promise;
+  let lines=[],empty=[];
+  for(let i=1;i<=doc.numPages;i++){
+   const page=await doc.getPage(i),content=await page.getTextContent(),groups=[];
+   for(const item of content.items){
+    if(!item.str?.trim())continue;
+    let group=groups.find(g=>Math.abs(g.y-item.transform[5])<3.5);
+    if(!group){group={y:item.transform[5],items:[]};groups.push(group)}
+    group.items.push(item);
+   }
+   if(!groups.length)empty.push(i);
+   lines.push(...groups.sort((a,b)=>b.y-a.y).map(g=>g.items.sort((a,b)=>a.transform[4]-b.transform[4]).map(t=>t.str).join(' ').replace(/\s+/g,' ').trim()));
+   page.cleanup();
+  }
+  const rows=[],totals=[],unknown=[];let client=null,waitingClientTotal=false;
+  const amount=/(?:R\$\s*)?((?:\d{1,3}(?:\.\d{3})+|\d+),\d{2})(?!\d)/g;
+  const getAmounts=line=>[...line.matchAll(amount)].map(m=>m[1]);
+  const saveClientTotal=(values,source)=>{
+   if(client&&values.length===1){rows.push(client[0]+';'+client[1]+';'+values[0]);client=null;return true}
+   unknown.push((client?'Total do cliente ausente ou ambíguo: ':'Total do cliente sem identificação: ')+source);
+   if(client)unknown.push('Sem total: '+client.join(' - '));
+   client=null;return false;
+  };
+  for(let i=0;i<lines.length;i++){
+   const line=lines[i];if(!line)continue;
+   if(waitingClientTotal){
+    const values=getAmounts(line);
+    if(values.length===1){saveClientTotal(values,line);waitingClientTotal=false;continue}
+    if(values.length>1){saveClientTotal(values,line);waitingClientTotal=false;continue}
+    if(/^Cliente\b/i.test(line)){unknown.push('Total do cliente não encontrado antes do próximo cliente: '+line);if(client)unknown.push('Sem total: '+client.join(' - '));client=null;waitingClientTotal=false;}
+    else continue;
+   }
+   if(/^Total\s+do\s+Cliente\b/i.test(line)){
+    const values=getAmounts(line);
+    if(values.length===1){saveClientTotal(values,line);continue}
+    if(values.length===0&&client){waitingClientTotal=true;continue}
+    saveClientTotal(values,line);continue;
+   }
+   const c=line.match(/^Cliente\s*:?\s*(\d+)\s*[-–]\s*(.+)$/i);
+   if(c){
+    if(client)unknown.push('Sem total: '+client.join(' - '));
+    client=[c[1],c[2].trim()];continue;
+   }
+   if(/^Cliente\b/i.test(line)){
+    unknown.push('Identificação de cliente incompleta: '+line);
+    if(client)unknown.push('Sem total: '+client.join(' - '));
+    client=null;continue;
+   }
+   if(/^(?:Total\s+geral|Total\s+do\s+per[ií]odo|Faturamento\s+total)\b/i.test(line)){
+    const values=getAmounts(line);
+    if(values.length===1)totals.push(values[0]);
+    else unknown.push('Total geral ausente ou ambíguo: '+line);
+   }
+  }
+  if(waitingClientTotal){unknown.push('Valor do Total do Cliente não localizado após o rótulo.');if(client)unknown.push('Sem total: '+client.join(' - '));client=null}
+  if(client)unknown.push('Sem total: '+client.join(' - '));
+  if($('pdf').files[0]!==f){await doc.destroy();return}
+  $('rows').value=rows.join('\n');
+  if(totals.length===1)$('total').value=totals[0];
+  $('raw').textContent='PENDÊNCIAS DE EXTRAÇÃO:\n'+(unknown.join('\n')||'Nenhuma')+'\n\nTEXTO COMPLETO:\n'+lines.join('\n');
+  $('status').textContent=rows.length+' registros identificados. '+unknown.length+' pendências de extração. '+(totals.length===1?'Total geral identificado.':totals.length===0?'Total geral não identificado; será usada a soma dos clientes extraídos.':'Mais de um total geral identificado.')+(empty.length?' Páginas sem texto: '+empty.join(', ')+'.':'');
+  if(unknown.length||empty.length||totals.length>1){
+   $('error').textContent='Extração incompleta ou ambígua. Cálculo bloqueado. Confira as pendências de leitura.';
+   return;
+  }
+  $('confirmed').checked=true;$('calc').click();
+ }catch(e){
+  if($('pdf').files[0]!==f)return;
+  $('status').textContent='Não foi possível ler o PDF: '+e.message+'. Confira a conexão e o arquivo.';
+ }
+};
 $('clear-pdf').onclick=()=>{window.brSave.drop('fat'); $('pdf').value='';clear();$('rows').value='';$('total').value='';$('raw').textContent='';$('confirmed').checked=false;$('status').textContent='';$('ranking').replaceChildren();$('foot').replaceChildren();$('grand').textContent='';$('filterInfo').textContent='';};
 function el(tag,txt,cls){const e=document.createElement(tag);e.textContent=txt;if(cls)e.className=cls;return e}$('calc').onclick=()=>{clear();try{if(!$('confirmed').checked)throw Error('Confirme a revisão dos dados antes de calcular.');const total=$('total').value.trim()?cents($('total').value):null;const map=new Map();for(const [i,line] of $('rows').value.split(/\n/).entries()){if(!line.trim())continue;const p=line.split(';').map(x=>x.trim());if(![2,3].includes(p.length)||!p.at(-2))throw Error('Registro inválido na linha '+(i+1));const name=p.at(-2),key=p.length===3?'C:'+p[0]:'N:'+name.toLocaleUpperCase('pt-BR');if(p.length===3&&!p[0])throw Error('Código vazio na linha '+(i+1));const v=cents(p.at(-1));const old=map.get(key);if(old&&old.name!==name)throw Error('Nomes divergentes para '+key);map.set(key,{name,code:p.length===3?p[0]:'',v:(old?.v||0)+v})}const a=[...map.values()].sort((a,b)=>b.v-a.v);const sum=a.reduce((s,x)=>s+x.v,0);if(total!==null&&sum!==total)throw Error('Divergência: soma dos clientes '+money(sum)+'; total do PDF '+money(total)+'. Diferença '+money(sum-total)+'. Cálculo bloqueado.');if(sum<=0)throw Error('Nenhum faturamento positivo identificado.');const limit=Number($('limit').value);if($('limit').value===''||!Number.isFinite(limit)||limit<0||limit>100)throw Error('Informe um percentual entre 0 e 100.');const shown=a;const flagged=a.filter(x=>x.v*100>=sum*limit);$('filterInfo').textContent='Limite crítico: '+limit+'% | Clientes críticos: '+flagged.length+' de '+a.length+'. Faturamento dos críticos: '+money(flagged.reduce((s,x)=>s+x.v,0));$('grand').textContent=money(sum);$('ranking').replaceChildren();for(const x of shown){const tr=document.createElement('tr');const critical=x.v*100>=sum*limit;tr.append(el('td',(x.code?x.code+' - ':'')+x.name),el('td',money(x.v)),el('td',pct(x.v/sum*100)),el('td',critical?'CRÍTICO':'NORMAL',critical?'critical':''));$('ranking').append(tr)}const foot=document.createElement('tr');foot.append(el('th','TOTAL GERAL'),el('th',money(sum)),el('th','100,00%'),el('th',''));$('foot').replaceChildren(foot);$('result').hidden=false;}catch(e){$('error').textContent=e.message}};
 
