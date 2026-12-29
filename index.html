@@ -149,53 +149,49 @@ $('pdf').onchange=async()=>{
    lines.push(...groups.sort((a,b)=>b.y-a.y).map(g=>g.items.sort((a,b)=>a.transform[4]-b.transform[4]).map(t=>t.str).join(' ').replace(/\s+/g,' ').trim()));
    page.cleanup();
   }
-  const rows=[],totals=[],unknown=[];let client=null,waitingClientTotal=false;
-  // Shop Control 9 imprime quantidade e faturamento na mesma linha.
-  // Para Total do Cliente e Total Geral, o último número é o valor monetário.
+  const rows=[],totals=[],unknown=[];let client=null;
+  // O PDF pode colocar o total de um cliente no início da página seguinte.
+  // Guardamos clientes pendentes e associamos cada total pela soma das notas (Total NF).
   const amount=/-?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}(?!\d)/g;
   const getAmounts=line=>[...line.matchAll(amount)].map(m=>m[0]);
   const lastMoney=line=>{const values=getAmounts(line);return values.length?values[values.length-1]:null};
-  const saveClientTotal=(values,source)=>{
-   const money=Array.isArray(values)?values[values.length-1]:values;
-   if(client&&money){rows.push(client[0]+';'+client[1]+';'+money);client=null;return true}
-   unknown.push((client?'Total do cliente ausente: ':'Total do cliente sem identificação: ')+source);
-   if(client)unknown.push('Sem total: '+client.join(' - '));
-   client=null;return false;
-  };
+  const toCents=value=>{const n=Number(String(value).replace(/\./g,'').replace(',','.'));return Number.isFinite(n)?Math.round(n*100):null};
+  const pending=[];
   for(let i=0;i<lines.length;i++){
    const line=lines[i];if(!line)continue;
-   if(waitingClientTotal){
-    const values=getAmounts(line);
-    if(values.length===1){saveClientTotal(values,line);waitingClientTotal=false;continue}
-    if(values.length>1){saveClientTotal(values,line);waitingClientTotal=false;continue}
-    if(/^Cliente\b/i.test(line)){unknown.push('Total do cliente não encontrado antes do próximo cliente: '+line);if(client)unknown.push('Sem total: '+client.join(' - '));client=null;waitingClientTotal=false;}
-    else continue;
-   }
-   if(/^Total\s+do\s+Cliente\b/i.test(line)){
-    const values=getAmounts(line);
-    if(values.length){saveClientTotal(values,line);waitingClientTotal=false;continue}
-    if(client){waitingClientTotal=true;continue}
-    saveClientTotal(values,line);waitingClientTotal=false;continue;
-   }
-   const c=line.match(/^Cliente\s*:?\s*(\d+)\s*[-–]\s*(.+)$/i);
-   if(c){
-    if(client)unknown.push('Sem total: '+client.join(' - '));
-    client=[c[1],c[2].trim()];continue;
+   if(/^Cliente\s*:?\s*(\d+)\s*[-–]\s*(.+)$/i.test(line)){
+    const c=line.match(/^Cliente\s*:?\s*(\d+)\s*[-–]\s*(.+)$/i);
+    client={code:c[1],name:c[2].trim(),sum:0,hasSales:false,sourcePage:i};
+    pending.push(client);continue;
    }
    if(/^Cliente\b/i.test(line)){
-    unknown.push('Identificação de cliente incompleta: '+line);
-    if(client)unknown.push('Sem total: '+client.join(' - '));
-    client=null;continue;
+    unknown.push('Identificação de cliente incompleta: '+line);client=null;continue;
+   }
+   if(/^Total\s+do\s+Cliente\b/i.test(line)){
+    const money=lastMoney(line),totalCents=money?toCents(money):null;
+    if(totalCents===null){unknown.push('Total do cliente sem valor monetário: '+line);continue}
+    let matches=pending.filter(c=>c.hasSales&&c.sum===totalCents);
+    if(matches.length===1){
+     const found=matches[0];rows.push(found.code+';'+found.name+';'+money);pending.splice(pending.indexOf(found),1);
+     if(client===found)client=null;
+    }else if(matches.length>1){
+     unknown.push('Mais de um cliente corresponde ao total '+money+': '+matches.map(c=>c.code+' - '+c.name).join(' | '));
+    }else{
+     unknown.push('Total do cliente sem correspondência com as notas: '+line);
+    }
+    continue;
    }
    if(/^(?:Total\s+geral|Total\s+do\s+per[ií]odo|Faturamento\s+total)\b/i.test(line)){
-    const values=getAmounts(line);
     const money=lastMoney(line);
-    if(money)totals.push(money);
-    else unknown.push('Total geral não localizado: '+line);
+    if(money)totals.push(money);else unknown.push('Total geral não localizado: '+line);
+    continue;
+   }
+   if(/^\d{2}\/\d{2}\/\d{4}\b/.test(line)&&client){
+    const money=lastMoney(line),cents=money?toCents(money):null;
+    if(cents!==null){client.sum+=cents;client.hasSales=true}
    }
   }
-  if(waitingClientTotal){unknown.push('Valor do Total do Cliente não localizado após o rótulo.');if(client)unknown.push('Sem total: '+client.join(' - '));client=null}
-  if(client)unknown.push('Sem total: '+client.join(' - '));
+  for(const c of pending)unknown.push('Cliente sem total correspondente: '+c.code+' - '+c.name+(c.hasSales?' (notas somadas: '+(c.sum/100).toFixed(2)+')':' (nenhuma nota identificada)'));
   if($('pdf').files[0]!==f){await doc.destroy();return}
   $('rows').value=rows.join('\n');
   if(totals.length===1)$('total').value=totals[0];
