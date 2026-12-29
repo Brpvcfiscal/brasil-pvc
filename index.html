@@ -150,11 +150,15 @@ $('pdf').onchange=async()=>{
    page.cleanup();
   }
   const rows=[],totals=[],unknown=[];let client=null,waitingClientTotal=false;
-  const amount=/(?:R\$\s*)?((?:\d{1,3}(?:\.\d{3})+|\d+),\d{2})(?!\d)/g;
-  const getAmounts=line=>[...line.matchAll(amount)].map(m=>m[1]);
+  // Shop Control 9 imprime quantidade e faturamento na mesma linha.
+  // Para Total do Cliente e Total Geral, o último número é o valor monetário.
+  const amount=/-?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}(?!\d)/g;
+  const getAmounts=line=>[...line.matchAll(amount)].map(m=>m[0]);
+  const lastMoney=line=>{const values=getAmounts(line);return values.length?values[values.length-1]:null};
   const saveClientTotal=(values,source)=>{
-   if(client&&values.length===1){rows.push(client[0]+';'+client[1]+';'+values[0]);client=null;return true}
-   unknown.push((client?'Total do cliente ausente ou ambíguo: ':'Total do cliente sem identificação: ')+source);
+   const money=Array.isArray(values)?values[values.length-1]:values;
+   if(client&&money){rows.push(client[0]+';'+client[1]+';'+money);client=null;return true}
+   unknown.push((client?'Total do cliente ausente: ':'Total do cliente sem identificação: ')+source);
    if(client)unknown.push('Sem total: '+client.join(' - '));
    client=null;return false;
   };
@@ -169,9 +173,9 @@ $('pdf').onchange=async()=>{
    }
    if(/^Total\s+do\s+Cliente\b/i.test(line)){
     const values=getAmounts(line);
-    if(values.length===1){saveClientTotal(values,line);continue}
-    if(values.length===0&&client){waitingClientTotal=true;continue}
-    saveClientTotal(values,line);continue;
+    if(values.length){saveClientTotal(values,line);waitingClientTotal=false;continue}
+    if(client){waitingClientTotal=true;continue}
+    saveClientTotal(values,line);waitingClientTotal=false;continue;
    }
    const c=line.match(/^Cliente\s*:?\s*(\d+)\s*[-–]\s*(.+)$/i);
    if(c){
@@ -185,8 +189,9 @@ $('pdf').onchange=async()=>{
    }
    if(/^(?:Total\s+geral|Total\s+do\s+per[ií]odo|Faturamento\s+total)\b/i.test(line)){
     const values=getAmounts(line);
-    if(values.length===1)totals.push(values[0]);
-    else unknown.push('Total geral ausente ou ambíguo: '+line);
+    const money=lastMoney(line);
+    if(money)totals.push(money);
+    else unknown.push('Total geral não localizado: '+line);
    }
   }
   if(waitingClientTotal){unknown.push('Valor do Total do Cliente não localizado após o rótulo.');if(client)unknown.push('Sem total: '+client.join(' - '));client=null}
