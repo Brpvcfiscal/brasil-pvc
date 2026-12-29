@@ -364,7 +364,7 @@ const oldClear=clearButton.onclick;clearButton.onclick=()=>{generation++;batches
 picker.onchange=async()=>{const files=Array.from(picker.files), token=++generation; if(!files.length)return;picker.value='';picker.disabled=true;const next=new Map(batches), errors=[];try{for(const f of files){if(token!==generation)return;try{const key=await crypto.subtle.digest('SHA-256',await f.arrayBuffer()).then(b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join(''));if(next.has(key))continue;next.set(key,{name:f.name,...await parseSaida(f)});}catch(e){errors.push(f.name+': '+e.message);}}if(token!==generation)return;batches=next;window.movUpdatePeriod('exit',batches);const total={};for(const {data} of batches.values())for(const [k,v] of Object.entries(data)){total[k]=(total[k]||0)+v;}if(batches.size)render(total,batches.size+' PDF(s) | '+Array.from(batches.values(),x=>x.name).join(' · ')+(errors.length?' | Falhas: '+errors.join('; '):''));else outEl('outStatus').textContent='Nenhum PDF importado. '+errors.join('; ');}finally{picker.disabled=false;}};
 if(batches.size){window.movUpdatePeriod('exit',batches);const total={};for(const {data} of batches.values())for(const [k,v] of Object.entries(data)){total[k]=(total[k]||0)+v;}render(total,batches.size+' PDF(s) restaurado(s)');}
 </script><script type="module">
-const e=id=>document.getElementById(id), money=n=>n==null?'Não informado':(n/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});let batches=new Map((window.brSave.read('cart')||[]).filter(([k,b])=>b?.parserVersion===3));window.brSave.handlers.cart=()=>Array.from(batches);
+const e=id=>document.getElementById(id), money=n=>n==null?'Não informado':(n/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});let batches=new Map((window.brSave.read('cart')||[]).filter(([k,b])=>b?.parserVersion===4));window.brSave.handlers.cart=()=>Array.from(batches);
 function draw(){const months=[...new Set([...batches.values()].flatMap(b=>b.months||[]))].sort();const labels=months.map(m=>new Date(m+'-15T12:00:00').toLocaleDateString('pt-BR',{month:'long',year:'numeric'}).replace(' de ',' / ').toUpperCase());e('cardPeriod').textContent=labels.join(' · ')||'PERÍODO NÃO IDENTIFICADO';if(batches.size&&[...batches.values()].some(b=>!b.months?.length))e('cardPeriod').textContent+=' — PDF SEM DATA IDENTIFICADA';const d={};for(const b of batches.values())for(const [k,v] of Object.entries(b.data)){d[k]??=[0,0];d[k][0]+=v[0];d[k][1]+=v[1];}const sum=(ks,i)=>ks.every(k=>d[k])?ks.reduce((a,k)=>a+d[k][i],0):null;let totals=[0,0],missing=0;let html='<div class="card-horizontal">';for(const [name,g,f] of [['FILIAL 10 · VWS ARAPIRACA',['10'],['1']],['FILIAIS 20 + 50 · FISCAL 5',['20','50'],['5']],['FILIAL 70 · VWS ARACAJU',['70'],['7']],['FILIAL 10 · ARALUMINIO',['ara10'],['ara1']]]){html+=`<section class="card-branch"><h3>${name}</h3><div class="card-methods">`;for(let i=0;i<2;i++){let a=sum(g,i),b=f.length?sum(f,i):null,delta=a==null||b==null?null:a-b,need=delta==null?null:Math.max(0,delta);if(f.length){if(need==null)missing++;else totals[i]+=need;}html+=`<div class="card-method"><h4>${i?'CARTÃO DE DÉBITO':'CARTÃO DE CRÉDITO'}</h4><div class="card-values"><div><small>GERENCIAL</small><b>${money(a)}</b></div><div><small>FISCAL</small><b>${f.length?money(b):'Compartilhada (5)'}</b></div><div class="card-need"><small>A REGULARIZAR</small><b class="${need>0?'missing':''}">${money(need)}</b><span class="card-difference">Diferença: <strong class="${delta<0?'excess':delta>0?'missing':''}">${money(delta)}</strong></span></div></div></div>`;}html+='</div></section>';}e('cardResult').innerHTML=html+'</div><h3>Resumo '+(missing?'parcial':'consolidado')+'</h3><p>Crédito: <b>'+money(totals[0])+'</b> | Débito: <b>'+money(totals[1])+'</b> | Total: <b>'+money(totals[0]+totals[1])+'</b></p><p>Diferenças positivas exigem conferência das operações e documentos fiscais antes de regularização. Fiscal 5 comparada ao total gerencial das filiais 20 + 50. Confira períodos e evite sobreposição.</p>';e('cardStatus').textContent=batches.size?batches.size+' PDF(s) carregado(s): '+[...batches.values()].map(b=>b.name).join(' · '):'Nenhum PDF carregado.';}
 async function parse(f,origin){
  const lib=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs');
@@ -382,11 +382,13 @@ async function parse(f,origin){
    g.items.push({str:t.str.trim(),x,y});
   }
   groups.sort((a,b)=>b.y-a.y);
-  let debitX=null,creditX=null;
+  // PDF.js pode separar "C." e "Débito/Crédito" em itens de texto distintos.
+  // Localizamos os títulos individualmente na página, sem exigir que formem uma linha.
+  const debitHeader=content.items.find(t=>/Débito/i.test(t.str));
+  const creditHeader=content.items.find(t=>/Crédito/i.test(t.str));
+  let debitX=debitHeader?debitHeader.transform[4]:null,creditX=creditHeader?creditHeader.transform[4]:null;
   for(const g of groups){
    const items=g.items.sort((a,b)=>a.x-b.x),l=items.map(t=>t.str).join(' ').replace(/\s+/g,' ').trim();
-   if(/C\.\s*Débito/i.test(l)){const h=items.find(t=>/C\.\s*Débito/i.test(t.str));if(h)debitX=h.x;}
-   if(/C\.\s*Crédito/i.test(l)){const h=items.find(t=>/C\.\s*Crédito/i.test(t.str));if(h)creditX=h.x;}
    const fm=l.match(/^Filial\s*:\s*(\d+)\s*[-–]\s*(.*)$/i);
    if(fm){code=String(Number(fm[1]));if(origin==='ara'||/ARALUMINIO/i.test(fm[2]))code='ara'+code;sales=false;continue}
    if(/^Caixa\s*:/i.test(l)){sales=/VENDAS/i.test(l);continue}
@@ -409,7 +411,7 @@ async function parse(f,origin){
  }
  await doc.destroy();
  if(!count)throw Error('Nenhum caixa de vendas identificado');
- return {data:d,months:[...months],parserVersion:3};
+ return {data:d,months:[...months],parserVersion:4};
 }
 e('cardAdd').onclick=()=>e('cardPdf').click();e('cardClear').onclick=()=>{batches.clear();window.brSave.drop('cart');draw()};e('cardPdf').onchange=async()=>{const files=[...e('cardPdf').files],origin=e('cardOrigin').value;e('cardPdf').value='';e('cardPdf').disabled=true;e('cardAdd').disabled=true;e('cardClear').disabled=true;let errors=[];try{for(const f of files){try{const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await f.arrayBuffer()))).join(',');const {data,months,parserVersion}=await parse(f,origin);batches.delete(hash);batches.delete('sample');batches.set(hash,{name:f.name,data,months,parserVersion});}catch(err){errors.push(f.name+': '+err.message)}}draw();if(errors.length)e('cardStatus').textContent+=' | Falhas: '+errors.join('; ');}finally{e('cardPdf').disabled=false;e('cardAdd').disabled=false;e('cardClear').disabled=false;}};draw();
 </script>
