@@ -194,7 +194,7 @@ $('pdf').onchange=async()=>{
   if($('pdf').files[0]!==f){await doc.destroy();return}
   $('rows').value=rows.join('\n');
   if(totals.length===1)$('total').value=totals[0];
-  $('raw').textContent='PENDÊNCIAS DE EXTRAÇÃO:\n'+(unknown.join('\n')||'Nenhuma')+'\n\nTEXTO COMPLETO:\n'+lines.join('\n');
+  $('raw').textContent='PENDÊNCIAS DE EXTRAÇÃO:\n'+(unknown.join('\n')||'Nenhuma')+'\n\nTEXTO COMPLETO:\n'+lines.join('\n');$('raw').hidden=false;$('raw').style.cssText='display:block;white-space:pre-wrap;max-height:360px;overflow:auto;margin:12px 0;padding:12px;border:1px solid #ddd;border-radius:6px;background:#fafafa;color:#333;font:12px/1.5 monospace';
   $('status').textContent=rows.length+' registros identificados. '+unknown.length+' pendências de extração. '+(totals.length===1?'Total geral identificado.':totals.length===0?'Total geral não identificado; será usada a soma dos clientes extraídos.':'Mais de um total geral identificado.')+(empty.length?' Páginas sem texto: '+empty.join(', ')+'.':'');
   if(unknown.length||empty.length||totals.length>1){
    $('error').textContent='Extração incompleta ou ambígua. Cálculo bloqueado. Confira as pendências de leitura.';
