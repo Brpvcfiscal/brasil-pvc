@@ -366,7 +366,52 @@ if(batches.size){window.movUpdatePeriod('exit',batches);const total={};for(const
 </script><script type="module">
 const e=id=>document.getElementById(id), money=n=>n==null?'Não informado':(n/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});let batches=new Map(window.brSave.read('cart')||[]);window.brSave.handlers.cart=()=>Array.from(batches);
 function draw(){const months=[...new Set([...batches.values()].flatMap(b=>b.months||[]))].sort();const labels=months.map(m=>new Date(m+'-15T12:00:00').toLocaleDateString('pt-BR',{month:'long',year:'numeric'}).replace(' de ',' / ').toUpperCase());e('cardPeriod').textContent=labels.join(' · ')||'PERÍODO NÃO IDENTIFICADO';if(batches.size&&[...batches.values()].some(b=>!b.months?.length))e('cardPeriod').textContent+=' — PDF SEM DATA IDENTIFICADA';const d={};for(const b of batches.values())for(const [k,v] of Object.entries(b.data)){d[k]??=[0,0];d[k][0]+=v[0];d[k][1]+=v[1];}const sum=(ks,i)=>ks.every(k=>d[k])?ks.reduce((a,k)=>a+d[k][i],0):null;let totals=[0,0],missing=0;let html='<div class="card-horizontal">';for(const [name,g,f] of [['FILIAL 10 · VWS ARAPIRACA',['10'],['1']],['FILIAIS 20 + 50 · FISCAL 5',['20','50'],['5']],['FILIAL 70 · VWS ARACAJU',['70'],['7']],['FILIAL 10 · ARALUMINIO',['ara10'],['ara1']]]){html+=`<section class="card-branch"><h3>${name}</h3><div class="card-methods">`;for(let i=0;i<2;i++){let a=sum(g,i),b=f.length?sum(f,i):null,delta=a==null||b==null?null:a-b,need=delta==null?null:Math.max(0,delta);if(f.length){if(need==null)missing++;else totals[i]+=need;}html+=`<div class="card-method"><h4>${i?'CARTÃO DE DÉBITO':'CARTÃO DE CRÉDITO'}</h4><div class="card-values"><div><small>GERENCIAL</small><b>${money(a)}</b></div><div><small>FISCAL</small><b>${f.length?money(b):'Compartilhada (5)'}</b></div><div class="card-need"><small>A REGULARIZAR</small><b class="${need>0?'missing':''}">${money(need)}</b><span class="card-difference">Diferença: <strong class="${delta<0?'excess':delta>0?'missing':''}">${money(delta)}</strong></span></div></div></div>`;}html+='</div></section>';}e('cardResult').innerHTML=html+'</div><h3>Resumo '+(missing?'parcial':'consolidado')+'</h3><p>Crédito: <b>'+money(totals[0])+'</b> | Débito: <b>'+money(totals[1])+'</b> | Total: <b>'+money(totals[0]+totals[1])+'</b></p><p>Diferenças positivas exigem conferência das operações e documentos fiscais antes de regularização. Fiscal 5 não rateada entre 20 e 50. Confira períodos e evite sobreposição.</p>';e('cardStatus').textContent=batches.size?batches.size+' PDF(s) carregado(s): '+[...batches.values()].map(b=>b.name).join(' · '):'Nenhum PDF carregado.';}
-async function parse(f,origin){const lib=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs');lib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';const doc=await lib.getDocument({data:new Uint8Array(await f.arrayBuffer()),isEvalSupported:false}).promise;let code=null,sales=false,d={},count=0,months=new Set();for(let p=1;p<=doc.numPages;p++){const c=await(await doc.getPage(p)).getTextContent(),groups=[];for(const t of c.items){if(!t.str.trim())continue;let g=groups.find(g=>Math.abs(g.y-t.transform[5])<2);if(!g){g={y:t.transform[5],items:[]};groups.push(g)}g.items.push(t)}for(const g of groups.sort((a,b)=>b.y-a.y)){const l=g.items.sort((a,b)=>a.transform[4]-b.transform[4]).map(t=>t.str).join(' ').trim();let m=l.match(/^Filial\s*:\s*(\d+)\s*-\s*(.*)/i);if(m){code=String(Number(m[1]));if(origin==='ara'||/ARALUMINIO/i.test(m[2]))code='ara'+code;sales=false;continue;}if(/^Caixa\s*:/i.test(l)){sales=/VENDAS/i.test(l);continue;}if(sales){const dt=l.match(/^(\d{2})\/(\d{2})\/(\d{4})\b/);if(dt&&+dt[2]>=1&&+dt[2]<=12)months.add(dt[3]+'-'+dt[2]);}if(sales&&/^Total\s*:/i.test(l)){const n=l.match(/-?[\d.]+,\d{2}/g);if(!code||!n||n.length<5)throw Error('Total de cartões ilegível');if(!['10','20','50','70','1','5','7','ara10','ara1'].includes(code))throw Error('Filial não configurada: '+code);const v=n.slice(3,5).map(x=>Math.round(Number(x.replaceAll('.','').replace(',','.'))*100));d[code]??=[0,0];d[code][0]+=v[1];d[code][1]+=v[0];count++;sales=false;}}}if(!count)throw Error('Nenhum caixa de vendas identificado');return {data:d,months:[...months]};}
+async function parse(f,origin){
+ const lib=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs');
+ lib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+ const doc=await lib.getDocument({data:new Uint8Array(await f.arrayBuffer()),isEvalSupported:false}).promise;
+ let code=null,sales=false,d={},count=0,months=new Set();
+ const moneyCents=str=>{const m=String(str).match(/^-?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}$/);if(!m)return null;return Math.round(Number(str.replace(/\./g,'').replace(',','.'))*100)};
+ for(let p=1;p<=doc.numPages;p++){
+  const page=await doc.getPage(p),content=await page.getTextContent(),groups=[];
+  for(const t of content.items){
+   if(!t.str?.trim())continue;
+   const x=t.transform[4],y=t.transform[5];
+   let g=groups.find(z=>Math.abs(z.y-y)<2.5);
+   if(!g){g={y,items:[]};groups.push(g)}
+   g.items.push({str:t.str.trim(),x,y});
+  }
+  groups.sort((a,b)=>b.y-a.y);
+  for(const g of groups){
+   const items=g.items.sort((a,b)=>a.x-b.x),l=items.map(t=>t.str).join(' ').replace(/\s+/g,' ').trim();
+   const fm=l.match(/^Filial\s*:\s*(\d+)\s*[-–]\s*(.*)$/i);
+   if(fm){code=String(Number(fm[1]));if(origin==='ara'||/ARALUMINIO/i.test(fm[2]))code='ara'+code;sales=false;continue}
+   if(/^Caixa\s*:/i.test(l)){sales=/VENDAS/i.test(l);continue}
+   if(sales){
+    const dt=l.match(/^(?:Data\s+)?(\d{2})\/(\d{2})\/(\d{4})\b/);
+    if(dt&&+dt[2]>=1&&+dt[2]<=12)months.add(dt[3]+'-'+dt[2]);
+   }
+   if(sales&&/^Total\s*:/i.test(l)){
+    if(!code)throw Error('Total encontrado sem identificação de filial');
+    if(!['10','20','50','70','1','5','7','ara10','ara1'].includes(code))throw Error('Filial não configurada: '+code);
+    // Colunas fixas do relatório: C. Débito e C. Crédito. Não usar a ordem
+    // dos números, pois valores de outras colunas podem quebrar em outra linha.
+    const debitItem=items.filter(t=>t.x>=205&&t.x<260&&moneyCents(t.str)!==null).sort((a,b)=>b.x-a.x)[0];
+    const creditItem=items.filter(t=>t.x>=260&&t.x<315&&moneyCents(t.str)!==null).sort((a,b)=>b.x-a.x)[0];
+    if(!debitItem||!creditItem)throw Error('Não foi possível localizar as colunas de débito e crédito da filial '+code+' (página '+p+')');
+    const debit=moneyCents(debitItem.str),credit=moneyCents(creditItem.str);
+    d[code]??=[0,0];
+    d[code][0]+=credit;
+    d[code][1]+=debit;
+    count++;sales=false;
+   }
+  }
+  page.cleanup();
+ }
+ await doc.destroy();
+ if(!count)throw Error('Nenhum caixa de vendas identificado');
+ return {data:d,months:[...months]};
+}
 e('cardAdd').onclick=()=>e('cardPdf').click();e('cardClear').onclick=()=>{batches.clear();window.brSave.drop('cart');draw()};e('cardPdf').onchange=async()=>{const files=[...e('cardPdf').files],origin=e('cardOrigin').value;e('cardPdf').value='';e('cardPdf').disabled=true;e('cardAdd').disabled=true;e('cardClear').disabled=true;let errors=[];try{for(const f of files){try{const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await f.arrayBuffer()))).join(',');if(batches.has(hash))continue;const {data,months}=await parse(f,origin);batches.delete('sample');batches.set(hash,{name:f.name,data,months});}catch(err){errors.push(f.name+': '+err.message)}}draw();if(errors.length)e('cardStatus').textContent+=' | Falhas: '+errors.join('; ');}finally{e('cardPdf').disabled=false;e('cardAdd').disabled=false;e('cardClear').disabled=false;}};draw();
 </script>
 <style>
