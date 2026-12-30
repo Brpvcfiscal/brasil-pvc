@@ -277,7 +277,7 @@ function baseSaidaValor(k){const o=window.saidas||{};return k==='lojas'?(membros
 function entradaValor(k){return Object.prototype.hasOwnProperty.call(branchOverrides[k]||{},'entry')?branchOverrides[k].entry:baseEntradaValor(k)}
 function saidaValor(k){return Object.prototype.hasOwnProperty.call(branchOverrides[k]||{},'exit')?branchOverrides[k].exit:baseSaidaValor(k)}
 function show(d,msg){entradas=d;el('movStatus').textContent=msg;drawCompare();}
-function parseBranchMoney(raw){let v=String(raw??'').trim().replace(/R\\$/gi,'').replace(/\\s/g,'');if(!v)return null;if(v.includes(','))v=v.replace(/\\./g,'').replace(',','.');const n=Number(v);if(!Number.isFinite(n)||n<0||n>90071992547409)return NaN;return Math.round(n*100)}
+function parseBranchMoney(raw){let v=String(raw??'').trim().replace(/R\$/gi,'').replace(/\s/g,'');if(!v)return null;if(v.includes(','))v=v.replace(/\./g,'').replace(',','.');const n=Number(v);if(!Number.isFinite(n)||n<0||n>90071992547409)return NaN;return Math.round(n*100)}
 function branchMoneyInput(cents){return cents==null?'':(cents/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}
 let editingBranch=null;
 const branchDialog=el('branchEditDialog');
