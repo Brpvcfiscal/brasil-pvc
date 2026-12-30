@@ -456,7 +456,7 @@ async function parseSpreadsheet(f){
  return {data,trace,months:[...months],parserVersion:13};
 }
 async function parse(f,origin){
- if(/\\.xlsx?$/i.test(f.name))return parseSpreadsheet(f);
+ if(/\.xlsx?$/i.test(f.name))return parseSpreadsheet(f);
  const lib=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs');
  lib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
  const doc=await lib.getDocument({data:new Uint8Array(await f.arrayBuffer()),isEvalSupported:false}).promise;
