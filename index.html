@@ -377,75 +377,106 @@ const oldClear=clearButton.onclick;clearButton.onclick=()=>{generation++;batches
 picker.onchange=async()=>{const files=Array.from(picker.files), token=++generation; if(!files.length)return;picker.value='';picker.disabled=true;const next=new Map(batches), errors=[];try{for(const f of files){if(token!==generation)return;try{const key=await crypto.subtle.digest('SHA-256',await f.arrayBuffer()).then(b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join(''));if(next.has(key))continue;next.set(key,{name:f.name,...await parseSaida(f)});}catch(e){errors.push(f.name+': '+e.message);}}if(token!==generation)return;batches=next;window.movUpdatePeriod('exit',batches);const total={};for(const {data} of batches.values())for(const [k,v] of Object.entries(data)){total[k]=(total[k]||0)+v;}if(batches.size)render(total,batches.size+' PDF(s) | '+Array.from(batches.values(),x=>x.name).join(' · ')+(errors.length?' | Falhas: '+errors.join('; '):''));else outEl('outStatus').textContent='Nenhum PDF importado. '+errors.join('; ');}finally{picker.disabled=false;}};
 if(batches.size){window.movUpdatePeriod('exit',batches);const total={};for(const {data} of batches.values())for(const [k,v] of Object.entries(data)){total[k]=(total[k]||0)+v;}render(total,batches.size+' PDF(s) restaurado(s)');}
 </script><script type="module">
-const e=id=>document.getElementById(id), money=n=>n==null?'Não informado':(n/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});let batches=new Map((window.brSave.read('cart')||[]).filter(([k,b])=>b?.parserVersion===11));window.brSave.handlers.cart=()=>Array.from(batches);
-function draw(){const months=[...new Set([...batches.values()].flatMap(b=>b.months||[]))].sort();const labels=months.map(m=>new Date(m+'-15T12:00:00').toLocaleDateString('pt-BR',{month:'long',year:'numeric'}).replace(' de ',' / ').toUpperCase());e('cardPeriod').textContent=labels.join(' · ')||'PERÍODO NÃO IDENTIFICADO';if(batches.size&&[...batches.values()].some(b=>!b.months?.length))e('cardPeriod').textContent+=' — PDF SEM DATA IDENTIFICADA';const d={};for(const b of batches.values())for(const [k,v] of Object.entries(b.data)){d[k]??=[0,0];d[k][0]+=v[0];d[k][1]+=v[1];}const sum=(ks,i)=>ks.every(k=>d[k])?ks.reduce((a,k)=>a+d[k][i],0):null;let totals=[0,0],missing=0;let html='<div class="card-horizontal">';for(const [name,g,f] of [['FILIAL 10 · VWS ARAPIRACA',['10'],['1']],['FILIAIS 20 + 50 · FISCAL 5',['20','50'],['5']],['FILIAL 70 · VWS ARACAJU',['70'],['7']],['FILIAL 10 · ARALUMINIO',['ara10'],['ara1']]]){html+=`<section class="card-branch"><h3>${name}</h3><div class="card-methods">`;for(let i=0;i<2;i++){let a=sum(g,i),b=f.length?sum(f,i):null,delta=a==null||b==null?null:a-b,need=delta==null?null:Math.max(0,delta);if(f.length){if(need==null)missing++;else totals[i]+=need;}html+=`<div class="card-method"><h4>${i?'CARTÃO DE DÉBITO':'CARTÃO DE CRÉDITO'}</h4><div class="card-values"><div><small>GERENCIAL</small><b>${money(a)}</b></div><div><small>FISCAL</small><b>${f.length?money(b):'Compartilhada (5)'}</b></div><div class="card-need"><small>A REGULARIZAR</small><b class="${need>0?'missing':''}">${money(need)}</b><span class="card-difference">Diferença: <strong class="${delta<0?'excess':delta>0?'missing':''}">${money(delta)}</strong></span></div></div></div>`;}html+='</div></section>';}e('cardResult').innerHTML=html+'</div><h3>Resumo '+(missing?'parcial':'consolidado')+'</h3><p>Crédito: <b>'+money(totals[0])+'</b> | Débito: <b>'+money(totals[1])+'</b> | Total: <b>'+money(totals[0]+totals[1])+'</b></p><p>Diferenças positivas exigem conferência das operações e documentos fiscais antes de regularização. Fiscal 5 comparada ao total gerencial das filiais 20 + 50. Confira períodos e evite sobreposição.</p>';e('cardStatus').textContent=batches.size?batches.size+' PDF(s) carregado(s): '+[...batches.values()].map(b=>b.name+' — filiais lidas: '+Object.keys(b.data||{}).join(', ')).join(' · '):'Nenhum PDF carregado.';}
+const e=id=>document.getElementById(id), money=n=>n==null?'Não informado':(n/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+let batches=new Map((window.brSave.read('cart')||[]).filter(([k,b])=>b?.parserVersion===12));
+window.brSave.handlers.cart=()=>Array.from(batches);
+const branchLabels={'10':'Gerencial 10 · VWS Arapiraca','20':'Gerencial 20 · Central das Telhas','50':'Gerencial 50 · VWS Maceió','70':'Gerencial 70 · VWS Aracaju','1':'Fiscal 1 · Brasil PVC Arapiraca','5':'Fiscal 5 · Brasil PVC Maceió','7':'Fiscal 7 · Brasil PVC Aracaju','ara10':'Gerencial 10 · Aralumínio','ara1':'Fiscal 1 · Aralumínio'};
+function draw(){
+ const months=[...new Set([...batches.values()].flatMap(b=>b.months||[]))].sort();
+ const labels=months.map(m=>new Date(m+'-15T12:00:00').toLocaleDateString('pt-BR',{month:'long',year:'numeric'}).replace(' de ',' / ').toUpperCase());
+ e('cardPeriod').textContent=labels.join(' · ')||'PERÍODO NÃO IDENTIFICADO';
+ if(batches.size&&[...batches.values()].some(b=>!b.months?.length))e('cardPeriod').textContent+=' — PDF SEM DATA IDENTIFICADA';
+ const d={},trace=[];
+ for(const b of batches.values()){
+  for(const [k,v] of Object.entries(b.data||{})){d[k]??=[0,0];d[k][0]+=v[0];d[k][1]+=v[1];}
+  for(const t of b.trace||[])trace.push({...t,file:b.name,origin:b.origin});
+ }
+ const sum=(ks,i)=>ks.every(k=>Object.prototype.hasOwnProperty.call(d,k))?ks.reduce((a,k)=>a+d[k][i],0):null;
+ let totals=[0,0],missing=0,html='<div class="card-horizontal">';
+ for(const [name,g,f] of [['FILIAL 10 · VWS ARAPIRACA',['10'],['1']],['FILIAIS 20 + 50 · FISCAL 5',['20','50'],['5']],['FILIAL 70 · VWS ARACAJU',['70'],['7']],['FILIAL 10 · ARALUMÍNIO',['ara10'],['ara1']]]){
+  html+='<section class="card-branch"><h3>'+name+'</h3><div class="card-methods">';
+  for(let i=0;i<2;i++){
+   const a=sum(g,i),b=sum(f,i),delta=a==null||b==null?null:a-b,need=delta==null?null:Math.max(0,delta);
+   if(need==null)missing++;else totals[i]+=need;
+   html+='<div class="card-method"><h4>'+(i?'CARTÃO DE DÉBITO':'CARTÃO DE CRÉDITO')+'</h4><div class="card-values"><div><small>GERENCIAL</small><b>'+money(a)+'</b></div><div><small>FISCAL</small><b>'+money(b)+'</b></div><div class="card-need"><small>A REGULARIZAR</small><b class="'+(need>0?'missing':'')+'">'+money(need)+'</b><span class="card-difference">Diferença: <strong class="'+(delta<0?'excess':delta>0?'missing':'')+'">'+money(delta)+'</strong></span></div></div></div>';
+  }
+  html+='</div></section>';
+ }
+ const fmtTrace=trace.length?'<details class="card-audit"><summary>Rastreamento da leitura ('+trace.length+' totais identificados)</summary><div class="card-audit-scroll"><table><thead><tr><th>PDF de origem</th><th>Filial</th><th>Caixa</th><th>Página</th><th>Crédito</th><th>Débito</th></tr></thead><tbody>'+trace.map(t=>'<tr><td>'+String(t.file).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</td><td>'+ (branchLabels[t.code]||t.code)+'</td><td>'+t.box+'</td><td>'+t.page+'</td><td>'+money(t.credit)+'</td><td>'+money(t.debit)+'</td></tr>').join('')+'</tbody></table></div></details>':'<p>Nenhum total foi rastreado. Importe os relatórios gerenciais e fiscais.</p>';
+ e('cardResult').innerHTML=html+'</div><h3>Resumo '+(missing?'parcial — há dados ausentes':'consolidado')+'</h3><p>Crédito a regularizar: <b>'+money(missing?null:totals[0])+'</b> | Débito a regularizar: <b>'+money(missing?null:totals[1])+'</b></p>'+fmtTrace;
+ e('cardStatus').textContent=batches.size?batches.size+' PDF(s) carregado(s): '+[...batches.values()].map(b=>b.name+' ('+(b.origin==='ara'?'Aralumínio':'VWS/Central')+') — filiais: '+Object.keys(b.data||{}).join(', ')).join(' · '):'Nenhum PDF carregado.';
+}
 async function parse(f,origin){
  const lib=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs');
  lib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
  const doc=await lib.getDocument({data:new Uint8Array(await f.arrayBuffer()),isEvalSupported:false}).promise;
- let code=null,sales=false,salesBox=null,d={},count=0,months=new Set();
- const moneyCents=str=>{const m=String(str).trim().match(/^-?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}$/);if(!m)return null;return Math.round(Number(str.replace(/\./g,'').replace(',','.'))*100)};
- for(let p=1;p<=doc.numPages;p++){
-  const page=await doc.getPage(p),content=await page.getTextContent(),groups=[];
-  for(const t of content.items){
-   if(!t.str?.trim())continue;
-   const x=t.transform[4],y=t.transform[5];
-   let g=groups.find(z=>Math.abs(z.y-y)<4.5);
-   if(!g){g={y,items:[]};groups.push(g)}
-   g.items.push({str:t.str.trim(),x,y});
+ let code=null,sales=false,salesBox=null,d={},trace=[],months=new Set();
+ const allowed={'10':['3','99'],'20':['1','99'],'50':['1','99'],'70':['1','99'],'1':['1'],'5':['1'],'7':['1'],'ara10':['3','99'],'ara1':['1']};
+ const moneyCents=str=>{const z=String(str).trim();if(!/^-?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}$/.test(z))return null;return Math.round(Number(z.replace(/\./g,'').replace(',','.'))*100)};
+ const headerCenter=(items,kind)=>{
+  const re=kind==='debit'?/d[eé]bito/i:/cr[eé]dito/i;
+  for(let i=0;i<items.length;i++){
+   if(re.test(items[i].str)){
+    const prev=items[i-1];
+    if(prev&&/^C\.?$/i.test(prev.str)&&Math.abs(prev.y-items[i].y)<8)return (prev.x+items[i].x+items[i].width)/2;
+    return items[i].x+items[i].width/2;
+   }
   }
-  groups.sort((a,b)=>b.y-a.y);
-  // PDF.js pode separar "C." e "Débito/Crédito" em itens de texto distintos.
-  // Localizamos os títulos individualmente na página, sem exigir que formem uma linha.
-  const debitHeader=content.items.find(t=>/C\.\s*Débito/i.test(t.str))||content.items.find(t=>/Débito/i.test(t.str));
-  const creditHeader=content.items.find(t=>/C\.\s*Crédito/i.test(t.str))||content.items.find(t=>/Crédito/i.test(t.str));
-  let debitX=debitHeader?debitHeader.transform[4]:null,creditX=creditHeader?creditHeader.transform[4]:null;
-  for(let gi=0;gi<groups.length;gi++){
-   const g=groups[gi],items=g.items.sort((a,b)=>a.x-b.x),l=items.map(t=>t.str).join(' ').replace(/\s+/g,' ').trim();
-   const nextLine=groups[gi+1]?.items.slice().sort((a,b)=>a.x-b.x).map(t=>t.str).join(' ').replace(/\s+/g,' ').trim()||'';
-   // O Shop Control 9 imprime o número/nome da filial na linha anterior
-   // ao rótulo "Filial:", e não depois dele. Identificar pelo cabeçalho real.
-   const branch=l.match(/^(\d+)\s*[-–]\s*(.+)$/);
-   // Cabeçalho de empresa é seguido pelo rótulo "Filial:"; caixa é seguido
-   // pelos cabeçalhos das colunas. Assim não confundimos número de caixa com filial.
-   if(branch&&/^Filial\s*:/i.test(nextLine)){
-    code=String(Number(branch[1]));
-    if(origin==='ara'||/ARALUMINIO/i.test(branch[2]))code='ara'+code;
-    sales=false;salesBox=null;continue;
+  return null;
+ };
+ try{
+  for(let p=1;p<=doc.numPages;p++){
+   const page=await doc.getPage(p),content=await page.getTextContent(),groups=[];
+   for(const t of content.items){
+    if(!t.str?.trim())continue;
+    const x=t.transform[4],y=t.transform[5],width=t.width||0;
+    let g=groups.find(z=>Math.abs(z.y-y)<4.5);
+    if(!g){g={y,items:[]};groups.push(g)}
+    g.items.push({str:t.str.trim(),x,y,width});
    }
-   const fm=l.match(/^Filial\s*:\s*(\d+)\s*[-–]?\s*(.*)$/i);
-   if(fm){code=String(Number(fm[1]));if(origin==='ara'||/ARALUMINIO/i.test(fm[2]))code='ara'+code;sales=false;salesBox=null;continue}
-   if(/^Caixa\s*:/i.test(l)){const cm=l.match(/^Caixa\s*:\s*(\d+)/i);salesBox=cm?String(Number(cm[1])):null;const allowedByBranch={'10':['3','99'],'20':['1','99'],'50':['1','99'],'70':['1','99'],'1':['1'],'5':['1'],'7':['1'],'ara10':['3','99'],'ara1':['1']};sales=!!salesBox&&!!allowedByBranch[code]?.includes(salesBox);continue}
-   if(sales){
-    const dt=l.match(/^(?:Data\s+)?(\d{2})\/(\d{2})\/(\d{4})\b/);
-    if(dt&&+dt[2]>=1&&+dt[2]<=12)months.add(dt[3]+'-'+dt[2]);
-   }
-   if(sales&&/^Total\s*:/i.test(l)){
-    if(!code)throw Error('Total encontrado sem identificação de filial');
-    if(!['10','20','50','70','1','5','7','ara10','ara1'].includes(code))throw Error('Filial não configurada: '+code);
-    if(debitX==null||creditX==null)throw Error('Cabeçalhos de débito/crédito não encontrados na página '+p);
-    const candidates=items.filter(t=>moneyCents(t.str)!==null).map(t=>({...t,cents:moneyCents(t.str)}));
-    // Associa cada valor à coluna pelo cabeçalho, exigindo itens distintos.
-    // Alguns PDFs deslocam os textos dos cabeçalhos em relação aos valores; por isso
-    // usamos a melhor combinação de duas colunas, sem depender de uma tolerância fixa.
-    let debitItem=null,creditItem=null,best=Infinity;
-    for(const a of candidates)for(const b of candidates){
-     if(a===b)continue;
-     const score=Math.abs(a.x-debitX)+Math.abs(b.x-creditX);
-     if(score<best){best=score;debitItem=a;creditItem=b;}
+   groups.sort((a,b)=>b.y-a.y);
+   let debitX=null,creditX=null;
+   for(const group of groups){
+    const items=group.items.slice().sort((a,b)=>a.x-b.x);
+    const line=items.map(t=>t.str).join(' ').replace(/\s+/g,' ').trim();
+    if(/d[eé]bito/i.test(line)&&/cr[eé]dito/i.test(line)){
+     debitX=headerCenter(items,'debit');creditX=headerCenter(items,'credit');
     }
-    if(!debitItem||!creditItem)throw Error('Não foram encontrados valores separados de crédito e débito para a filial '+code+' (página '+p+'). Confira se o relatório contém as duas colunas.');
-    const debit=debitItem.cents,credit=creditItem.cents;
-    d[code]??=[0,0];d[code][0]+=credit;d[code][1]+=debit;count++;sales=false;
    }
+   for(let gi=0;gi<groups.length;gi++){
+    const items=groups[gi].items.slice().sort((a,b)=>a.x-b.x);
+    const line=items.map(t=>t.str).join(' ').replace(/\s+/g,' ').trim();
+    const next=groups[gi+1]?.items.slice().sort((a,b)=>a.x-b.x).map(t=>t.str).join(' ').replace(/\s+/g,' ').trim()||'';
+    const branch=line.match(/^(\d+)\s*[-–]\s*(.+)$/);
+    if(branch&&/^Filial\s*:/i.test(next)){code=String(Number(branch[1]));if(origin==='ara'||/ARALUMINIO/i.test(branch[2]))code='ara'+code;sales=false;salesBox=null;continue;}
+    const fm=line.match(/^Filial\s*:\s*(\d+)\s*[-–]?\s*(.*)$/i);
+    if(fm){code=String(Number(fm[1]));if(origin==='ara'||/ARALUMINIO/i.test(fm[2]))code='ara'+code;sales=false;salesBox=null;continue;}
+    if(/^Caixa\s*:/i.test(line)){
+     const cm=line.match(/^Caixa\s*:\s*(\d+)/i);salesBox=cm?String(Number(cm[1])):null;sales=!!salesBox&&!!allowed[code]?.includes(salesBox);continue;
+    }
+    if(sales){
+     const dt=line.match(/^(?:Data\s+)?(\d{2})\/(\d{2})\/(\d{4})\b/);
+     if(dt&&+dt[2]>=1&&+dt[2]<=12)months.add(dt[3]+'-'+dt[2]);
+    }
+    if(sales&&/^Total\s*:/i.test(line)){
+     if(!code||debitX==null||creditX==null)throw Error('Cabeçalho/filial ausente na página '+p+' ('+code+').');
+     const candidates=items.map(t=>({...t,cents:moneyCents(t.str)})).filter(t=>t.cents!==null);
+     if(candidates.length<2)throw Error('Total sem dois valores monetários na filial '+code+', caixa '+salesBox+', página '+p+'.');
+     const nearest=(x,exclude)=>candidates.filter(t=>t!==exclude).sort((a,b)=>Math.abs((a.x+a.width/2)-x)-Math.abs((b.x+b.width/2)-x))[0]||null;
+     const debitItem=nearest(debitX,null),creditItem=nearest(creditX,debitItem);
+     if(!debitItem||!creditItem)throw Error('Não foi possível associar crédito/débito na filial '+code+', caixa '+salesBox+', página '+p+'.');
+     const debit=debitItem.cents,credit=creditItem.cents;
+     d[code]??=[0,0];d[code][0]+=credit;d[code][1]+=debit;
+     trace.push({code,box:salesBox,page:p,credit,debit});sales=false;
+    }
+   }
+   page.cleanup();
   }
-  page.cleanup();
- }
- await doc.destroy();
- if(!count)throw Error('Nenhum caixa de vendas identificado');
- return {data:d,months:[...months],parserVersion:11};
+ }finally{await doc.destroy();}
+ if(!trace.length)throw Error('Nenhum total de caixa configurado foi identificado.');
+ return {data:d,trace,months:[...months],parserVersion:12};
 }
-e('cardAdd').onclick=()=>e('cardPdf').click();e('cardClear').onclick=()=>{batches.clear();window.brSave.drop('cart');draw()};e('cardPdf').onchange=async()=>{const files=[...e('cardPdf').files],origin=e('cardOrigin').value;e('cardPdf').value='';e('cardPdf').disabled=true;e('cardAdd').disabled=true;e('cardClear').disabled=true;let errors=[];try{for(const f of files){try{const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await f.arrayBuffer()))).join(',');const {data,months,parserVersion}=await parse(f,origin);batches.delete(hash);batches.delete('sample');batches.set(hash,{name:f.name,data,months,parserVersion});}catch(err){errors.push(f.name+': '+err.message)}}draw();if(errors.length)e('cardStatus').textContent+=' | Falhas: '+errors.join('; ');}finally{e('cardPdf').disabled=false;e('cardAdd').disabled=false;e('cardClear').disabled=false;}};draw();
+e('cardAdd').onclick=()=>e('cardPdf').click();e('cardClear').onclick=()=>{batches.clear();window.brSave.drop('cart');draw()};e('cardPdf').onchange=async()=>{const files=[...e('cardPdf').files],origin=e('cardOrigin').value;e('cardPdf').value='';e('cardPdf').disabled=true;e('cardAdd').disabled=true;e('cardClear').disabled=true;let errors=[];try{for(const f of files){try{const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await f.arrayBuffer()))).join(',');const {data,months,parserVersion}=await parse(f,origin);batches.delete(hash);batches.delete('sample');batches.set(hash,{name:f.name,data,trace,months,origin,parserVersion});}catch(err){errors.push(f.name+': '+err.message)}}draw();if(errors.length)e('cardStatus').textContent+=' | Falhas: '+errors.join('; ');}finally{e('cardPdf').disabled=false;e('cardAdd').disabled=false;e('cardClear').disabled=false;}};draw();
 </script>
 <style>
 #cardResult .card-branch h3{font-weight:650;font-size:17px}
@@ -737,4 +768,4 @@ g('romPdf').onchange=async()=>{
  }catch(e){errors.push('Não foi possível carregar o leitor de PDF: '+e.message)}
  finally{for(const id of ['romPdf','romAdd','romClear'])g(id).disabled=false;render();if(errors.length)g('romStatus').textContent+=' Falhas: '+errors.join('; ')}
 };
-})();</script>
+})();</script><style id="card-audit-style">#cardResult .card-audit{margin-top:18px;border-top:1px solid #ddd;padding-top:10px}#cardResult .card-audit summary{cursor:pointer;font-weight:650}#cardResult .card-audit-scroll{overflow:auto;max-width:100%}#cardResult .card-audit table{min-width:650px;font-size:12px}#cardResult .card-audit td,#cardResult .card-audit th{padding:7px;text-align:left;white-space:nowrap}#cardResult .card-audit td:nth-child(n+5),#cardResult .card-audit th:nth-child(n+5){text-align:right}#cardResult .card-audit td:first-child{white-space:normal;max-width:240px;overflow-wrap:anywhere}</style>
