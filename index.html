@@ -413,7 +413,7 @@ async function parseSpreadsheet(f){
  if(!sheet)throw Error('A planilha não contém uma aba válida.');
  const rows=lib.utils.sheet_to_json(sheet,{defval:null,raw:true});
  if(!rows.length)throw Error('A primeira aba da planilha está vazia.');
- const norm=s=>String(s??'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().trim();
+ const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();
  const header=Object.keys(rows[0]);
  const find=label=>header.find(h=>norm(h)===norm(label));
  const cBranch=find('Código Filial'),cName=find('Nome Filial'),cBox=find('Código Caixa'),cBoxName=find('Nome Caixa'),cDate=find('Data'),cDebit=find('Débito'),cCredit=find('Crédito');
@@ -421,24 +421,24 @@ async function parseSpreadsheet(f){
  const amount=v=>{
   if(v==null||v==='')return 0;
   if(typeof v==='number')return Math.round(v*100);
-  const z=String(v).trim().replace(/^R\\$\\s*/,'');
+  const z=String(v).trim().replace(/^R\$\s*/,'');
   if(!z)return 0;
-  const n=Number(z.includes(',')?z.replace(/\\./g,'').replace(',','.'):z);
+  const n=Number(z.includes(',')?z.replace(/\./g,'').replace(',','.'):z);
   if(!Number.isFinite(n))throw Error('Valor monetário inválido: '+v);
   return Math.round(n*100);
  };
  const dateMonth=v=>{
   if(v instanceof Date&&!isNaN(v))return v.getFullYear()+'-'+String(v.getMonth()+1).padStart(2,'0');
   const z=String(v??'').trim();
-  let m=z.match(/^(\\d{2})\\/(\\d{2})\\/(\\d{4})/);
+  let m=z.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
   if(m)return m[3]+'-'+m[2];
-  m=z.match(/^(\\d{4})-(\\d{2})-(\\d{2})/);
+  m=z.match(/^(\d{4})-(\d{2})-(\d{2})/);
   return m?m[1]+'-'+m[2]:null;
  };
  const allowed={'10':['3','99'],'20':['1','99'],'50':['1','99'],'70':['1','99'],'1':['1'],'5':['1'],'7':['1'],'ara10':['3','99'],'ara1':['1']};
  const data={},trace=[],months=new Set(),agg=new Map();
  for(const row of rows){
-  const rawCode=String(row[cBranch]??'').trim(),box=String(row[cBox]??'').trim().replace(/\\.0$/,'');
+  const rawCode=String(row[cBranch]??'').trim(),box=String(row[cBox]??'').trim().replace(/\.0$/,'');
   if(!rawCode||!box)continue;
   const name=String(row[cName]??'');
   let code=String(Number(rawCode));
